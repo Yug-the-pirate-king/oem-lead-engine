@@ -11,6 +11,7 @@ import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 _DOCS_INDEX = Path(__file__).resolve().parent.parent / "docs" / "index.html"
 
@@ -104,13 +105,18 @@ class handler(BaseHTTPRequestHandler):
             return False
         return _verify_token(auth[7:].strip())
 
+    def _route_info(self) -> tuple[str, str]:
+        parts = urlsplit(self.path)
+        action = parse_qs(parts.query).get("action", [""])[0]
+        return parts.path, action
+
     def do_GET(self) -> None:
-        path = self.path.split("?", 1)[0]
-        if path in {"/api/trigger-cloud", "/api/index", "/api/health"}:
+        path, action = self._route_info()
+        if action == "health" or path == "/api/health":
             self._reply(200, {"ok": True, "service": "oem-lead-engine-cloud-trigger"})
             return
 
-        if path == "/api/cloud-leads":
+        if action == "cloud-leads" or path == "/api/cloud-leads":
             if not self._is_authorized():
                 self._reply(401, {"ok": False, "message": "Unauthorized"})
                 return
@@ -128,6 +134,10 @@ class handler(BaseHTTPRequestHandler):
                 self._reply(502, {"ok": False, "message": str(err)})
             return
 
+        if path in {"/api/trigger-cloud", "/api/index"} and not action:
+            self._reply(200, {"ok": True, "service": "oem-lead-engine-cloud-trigger"})
+            return
+
         if _DOCS_INDEX.is_file():
             html = _DOCS_INDEX.read_bytes()
             self.send_response(200)
@@ -139,10 +149,10 @@ class handler(BaseHTTPRequestHandler):
         self._reply(200, {"ok": True, "service": "oem-lead-engine-cloud-trigger"})
 
     def do_POST(self) -> None:
-        path = self.path.split("?", 1)[0]
+        path, action = self._route_info()
         body = self._read_json()
 
-        if path == "/api/login":
+        if action == "login" or path == "/api/login":
             expected_user = os.getenv("OEM_PORTAL_USER", "admin")
             expected_pass = os.getenv("OEM_PORTAL_PASS", "admin")
             username = str(body.get("username") or "").strip()
