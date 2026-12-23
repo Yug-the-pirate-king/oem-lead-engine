@@ -5,10 +5,25 @@ import os
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler
+from pathlib import Path
+
+_DOCS_INDEX = Path(__file__).resolve().parent.parent / "docs" / "index.html"
 
 
 class handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
+        path = self.path.split("?", 1)[0]
+        if path in {"/api/trigger-cloud", "/api/index", "/api/health"}:
+            self._reply(200, {"ok": True, "service": "oem-lead-engine-cloud-trigger"})
+            return
+        if _DOCS_INDEX.is_file():
+            html = _DOCS_INDEX.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(html)))
+            self.end_headers()
+            self.wfile.write(html)
+            return
         self._reply(200, {"ok": True, "service": "oem-lead-engine-cloud-trigger"})
 
     def do_POST(self) -> None:
