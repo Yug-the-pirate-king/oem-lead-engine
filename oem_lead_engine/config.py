@@ -7,16 +7,22 @@ INDIAMART_URL_TEMPLATE = (
     "https://dir.indiamart.com/{city}/injection-molding-machines.html?biz=10"
 )
 DEFAULT_CITIES = (
+    "impcat",
     "ahmedabad",
-    "vasai",
-    "thane",
+    "mumbai",
+    "delhi",
+    "rajkot",
     "pune",
     "vadodara",
+    "vasai",
+    "thane",
     "faridabad",
     "noida",
     "chennai",
     "coimbatore",
     "bengaluru",
+    "kolkata",
+    "hyderabad",
 )
 USER_AGENT = os.getenv(
     "OEM_LEAD_USER_AGENT",

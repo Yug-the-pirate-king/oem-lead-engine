@@ -114,9 +114,17 @@ async def discover_indiamart(
 ) -> list[Company]:
     companies: list[Company] = []
     for city in cities:
-        url = INDIAMART_URL_TEMPLATE.format(city=city.strip().lower())
+        slug = city.strip().lower()
+        if slug in {"india", "pan-india", "all"}:
+            slug = "impcat"
+        url = INDIAMART_URL_TEMPLATE.format(city=slug)
+        if fetcher.is_rate_limited(url):
+            break
         response = await fetcher.get(url)
         if response is None:
+            if fetcher.is_rate_limited(url):
+                break
             continue
-        companies.extend(parse_indiamart_page(response.text, url, city))
+        default_city = "India" if slug == "impcat" else slug
+        companies.extend(parse_indiamart_page(response.text, url, default_city))
     return companies
