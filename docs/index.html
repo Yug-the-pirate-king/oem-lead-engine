@@ -837,9 +837,31 @@
         return;
       }
 
-      window.open("https://github.com/Yug-the-pirate-king/oem-lead-engine/actions/workflows/run_pipeline.yml", "_blank", "noopener");
-      showStatus("Opened GitHub Actions — tap 'Run workflow' while signed into GitHub (no token needed in browser).");
-      btn.disabled = false;
+      showStatus("Starting GitHub Actions workflow...");
+      try {
+        const res = await fetch("/api/trigger-cloud", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sources: settings.sources.join(",") || "pmmai,indiamart,gmaps",
+            gmaps_keywords: settings.gmaps_keywords || DEFAULT_SETTINGS.gmaps_keywords,
+            max_companies: String(settings.max_companies),
+            resolve_websites: Boolean(settings.resolve_websites),
+          }),
+        });
+        if (res.status === 404 || res.status === 405) {
+          showStatus("Static host has no backend. Deploy this repo on Vercel with OEM_GITHUB_TOKEN for 1-tap cloud runs, or run via GitHub Actions tab.");
+          btn.disabled = false;
+          return;
+        }
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.message || `HTTP ${res.status}`);
+        showStatus(data.message || "Workflow started on GitHub Actions!");
+      } catch (err) {
+        showStatus("Cloud trigger failed: " + err.message);
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     async function tryLoadLocalLeads() {
