@@ -306,6 +306,12 @@
       display: none;
     }
     .status-banner.show { display: block; }
+    .status-banner.running {
+      background: #dc2626;
+      border-color: #b91c1c;
+      color: #ffffff;
+      font-weight: 700;
+    }
 
     /* Floating Bottom Pill Navigation */
     .bottom-nav {
@@ -615,10 +621,11 @@
       showStatus("Settings saved on this device.");
     }
 
-    function showStatus(msg) {
+    function showStatus(msg, isRunning = false) {
       const el = $("statusBanner");
       el.textContent = msg;
       el.classList.toggle("show", Boolean(msg));
+      el.classList.toggle("running", Boolean(isRunning));
     }
 
     function escapeHtml(s) {
@@ -919,12 +926,34 @@
         }
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.message || `HTTP ${res.status}`);
-        showStatus(data.message || "Workflow started! Tap Sync in ~2 minutes to load the updated shared leads.");
+        showStatus("Action is running on GitHub Actions...", true);
+        pollCloudStatus();
       } catch (err) {
         showStatus("Cloud trigger failed: " + err.message);
       } finally {
         btn.disabled = false;
       }
+    }
+
+    let statusPollTimer = null;
+    async function pollCloudStatus() {
+      if (statusPollTimer) clearTimeout(statusPollTimer);
+      const token = localStorage.getItem("ole_auth_token") || "";
+      if (!token || isLocalMode) return;
+      try {
+        const res = await fetch("/api/cloud-status", {
+          headers: { "Authorization": "Bearer " + token },
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.status === "in_progress" || data.status === "queued") {
+          showStatus("Action is still running on GitHub Actions...", true);
+          statusPollTimer = setTimeout(pollCloudStatus, 15000);
+        } else if (data.status === "completed") {
+          showStatus(`Run completed (${data.conclusion || "done"}). Syncing leads...`, false);
+          await loadSharedCloudLeads();
+        }
+      } catch {}
     }
 
     async function loadSharedCloudLeads() {
@@ -974,6 +1003,7 @@
       }
       $("modeBadge").textContent = "Shared Cloud Portal";
       await loadSharedCloudLeads();
+      await pollCloudStatus();
     }
 
     function showPortal() {
