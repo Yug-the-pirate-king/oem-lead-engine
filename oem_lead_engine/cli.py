@@ -1,0 +1,431 @@
+from __future__ import annotations
+
+import argparse
+import asyncio
+import getpass
+import os
+from pathlib import Path
+
+import httpx
+
+from .config import DEFAULT_CITIES, REQUEST_TIMEOUT, USER_AGENT
+from .enrichment.crawler import crawl_many
+from .enrichment.website_search import find_official_website
+from .fetcher import PoliteFetcher
+from .injection_moulding import INJECTION_MOULDING_FOCUS
+from .models import Company
+from .scrapers.gmaps import discover_gmaps
+from .scrapers.indiamart import discover_indiamart
+from .scrapers.pmmai import discover_pmmai
+from .storage import LeadStore, normalize_name
+
+EXPORTS: tuple[
+    tuple[str, tuple[str, ...] | None, tuple[str, ...] | None, str | None], ...
+] = (
+    ("all_candidates.csv", None, None, None),
+    ("qualified_leads.csv", ("qualified",), None, None),
+    ("adjacent_injection_oem_candidates.csv", ("qualified_adjacent",), None, None),
+    (
+        "review_candidates.csv",
+        ("unverified", "review_required", "rejected", "not_catalogue_fit"),
+        None,
+        None,
+    ),
+    ("human_review_queue.csv", None, ("ready_for_human",), None),
+    ("approved_outreach_leads.csv", None, ("approved_for_outreach",), None),
+    (
+        "injection_moulding_oem_leads.csv",
+        None,
+        ("ready_for_human", "approved_for_outreach"),
+        INJECTION_MOULDING_FOCUS,
+    ),
+    (
+        "injection_moulding_review_queue.csv",
+        None,
+        ("ready_for_human",),
+        INJECTION_MOULDING_FOCUS,
+    ),
+    (
+        "injection_moulding_approved_outreach.csv",
+        None,
+        ("approved_for_outreach",),
+        INJECTION_MOULDING_FOCUS,
+    ),
+)
+
+
+def _default_reviewer() -> str:
+    configured = os.getenv("OEM_LEAD_REVIEWER", "").strip()
+    if configured:
+        return configured
+    try:
+        return getpass.getuser()
+    except Exception:
+        return "human-reviewer"
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Discover catalogue-fit machine OEM prospects and verify public contact details."
+    )
+    parser.add_argument(
+        "--sources",
+        default="pmmai,indiamart,gmaps",
+        help="Comma-separated discovery sources: pmmai,indiamart,gmaps",
+    )
+    parser.add_argument("--cities", default=",".join(DEFAULT_CITIES))
+    parser.add_argument("--max-companies", type=int, default=0, help="0 means no limit")
+    parser.add_argument("--output-dir", default="output")
+    parser.add_argument(
+        "--db",
+        default=str(Path("data") / "leads.sqlite"),
+        help="SQLite database path (default: data/leads.sqlite)",
+    )
+    parser.add_argument(
+        "--gmaps-path",
+        default=str(Path.home() / "gmapsdata"),
+        help="Path to Google Maps scraper CSV file or directory (default: ~/gmapsdata)",
+    )
+    parser.add_argument(
+        "--include-no-phone",
+        action="store_true",
+        help="Include companies without a phone or WhatsApp number in exported CSVs",
+    )
+    parser.add_argument(
+        "--resolve-websites",
+        action="store_true",
+        help="Search DuckDuckGo HTML for an official website when missing",
+    )
+    parser.add_argument(
+        "--list-review-queue",
+        action="store_true",
+        help="Print candidates in ready_for_human with their verified evidence (no crawling)",
+    )
+    parser.add_argument(
+        "--approve-company",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="Human-approve a ready_for_human candidate for final outreach (repeatable; no crawling)",
+    )
+    parser.add_argument(
+        "--reject-company",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="Record a human rejection for a candidate (repeatable; no crawling)",
+    )
+    parser.add_argument(
+        "--reviewer",
+        default=_default_reviewer(),
+        help="Named reviewer recorded for approvals/rejections (or OEM_LEAD_REVIEWER)",
+    )
+    parser.add_argument(
+        "--review-notes",
+        default="",
+        help="Notes recorded with --approve-company / --reject-company decisions",
+    )
+    return parser.parse_args()
+
+
+def _dedupe(companies: list[Company]) -> list[Company]:
+    result: dict[str, Company] = {}
+    for company in companies:
+        key = normalize_name(company.company_name)
+        if not key:
+            continue
+        current = result.get(key)
+        if current is None:
+            result[key] = company
+            continue
+        current.source = LeadStore._join(current.source, company.source)
+        current.emails = LeadStore._join(current.emails, company.emails)
+        current.phones = LeadStore._join(current.phones, company.phones)
+        current.whatsapp = LeadStore._join(current.whatsapp, company.whatsapp)
+        for field in ("city", "product", "contact_person", "website", "profile_url"):
+            if not getattr(current, field) and getattr(company, field):
+                setattr(current, field, getattr(company, field))
+        current.evidence = LeadStore._join(current.evidence, company.evidence)
+    return list(result.values())
+
+
+def write_exports(store: LeadStore, output_dir: Path, *, require_phone: bool = True) -> None:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for filename, statuses, workflow_statuses, application_focus in EXPORTS:
+        target_path = output_dir / filename
+        written = store.export_csv(
+            target_path,
+            statuses=statuses,
+            workflow_statuses=workflow_statuses,
+            application_focus=application_focus,
+            require_phone=require_phone,
+        )
+        if written != target_path:
+            print(
+                f"Note: {target_path} is locked (e.g. open in Excel); "
+                f"exported to {written} instead."
+            )
+
+
+def print_review_queue(store: LeadStore) -> None:
+    queue = store.list_review_queue()
+    if not queue:
+        print("Human review queue is empty: no candidates are currently ready_for_human.")
+        return
+    print(
+        f"Human review queue: {len(queue)} candidate(s) ready_for_human "
+        "(not approved for final outreach until explicitly approved):"
+    )
+    for company in queue:
+        print(
+            f"\n- {company.company_name} "
+            f"[{company.qualification_status} | "
+            f"{company.catalogue_application or 'application not recorded'}]"
+        )
+        print(
+            f"  Website: {company.website or '(none)'} | "
+            f"Emails: {company.emails or '-'} | Phones: {company.phones or '-'}"
+        )
+        if company.application_focus:
+            print(f"  Application focus: {company.application_focus}")
+        if company.oem_evidence:
+            print(f"  OEM evidence: {company.oem_evidence}")
+        if company.fit_evidence:
+            print(f"  Fit evidence: {company.fit_evidence}")
+        if company.focus_evidence:
+            print(f"  Focus evidence: {company.focus_evidence}")
+        print(f"  Evidence fingerprint: {company.evidence_fingerprint}")
+
+
+def handle_review(args: argparse.Namespace, output_dir: Path, db_path: Path) -> int:
+    approvals = list(getattr(args, "approve_company", None) or [])
+    rejections = list(getattr(args, "reject_company", None) or [])
+    overlap = {normalize_name(name) for name in approvals} & {
+        normalize_name(name) for name in rejections
+    }
+    if overlap:
+        print(
+            "Error: the same company was requested for both approval and rejection: "
+            + ", ".join(sorted(overlap))
+        )
+        return 2
+
+    reviewer = getattr(args, "reviewer", "") or ""
+    notes = getattr(args, "review_notes", "") or ""
+    errors: list[str] = []
+    store = LeadStore(db_path)
+    try:
+        for name in rejections:
+            try:
+                company = store.reject_lead(name, reviewer=reviewer, notes=notes)
+                print(
+                    f"Rejected: {company.company_name} "
+                    f"(reviewed by {company.reviewed_by} at {company.reviewed_at}); "
+                    "excluded from final outreach."
+                )
+            except ValueError as error:
+                errors.append(str(error))
+                print(f"Error: {error}")
+        for name in approvals:
+            try:
+                company = store.approve_lead(name, reviewer=reviewer, notes=notes)
+                print(
+                    f"Approved for outreach: {company.company_name} "
+                    f"(reviewed by {company.reviewed_by} at {company.reviewed_at})."
+                )
+            except ValueError as error:
+                errors.append(str(error))
+                print(f"Error: {error}")
+        if getattr(args, "list_review_queue", False) or (not approvals and not rejections):
+            print_review_queue(store)
+        write_exports(
+            store,
+            output_dir,
+            require_phone=not getattr(args, "include_no_phone", False),
+        )
+        approved_count = len(
+            store.connection.execute(
+                "SELECT 1 FROM leads WHERE workflow_status = 'approved_for_outreach'"
+            ).fetchall()
+        )
+        injection_ready_count = len(
+            store.connection.execute(
+                "SELECT 1 FROM leads WHERE workflow_status = 'ready_for_human' "
+                "AND qualification_status = 'qualified_adjacent' AND application_focus = ?",
+                (INJECTION_MOULDING_FOCUS,),
+            ).fetchall()
+        )
+        injection_approved_count = len(
+            store.connection.execute(
+                "SELECT 1 FROM leads WHERE workflow_status = 'approved_for_outreach' "
+                "AND application_focus = ?",
+                (INJECTION_MOULDING_FOCUS,),
+            ).fetchall()
+        )
+        print(f"Final human-approved outreach export: {output_dir / 'approved_outreach_leads.csv'}")
+        print(f"Approved outreach rows: {approved_count}")
+        print(
+            "Injection-moulding review queue export: "
+            f"{output_dir / 'injection_moulding_review_queue.csv'}"
+        )
+        print(
+            "Final human-approved injection-moulding outreach export: "
+            f"{output_dir / 'injection_moulding_approved_outreach.csv'}"
+        )
+        print(
+            f"Injection-moulding review rows: {injection_ready_count}; "
+            f"approved outreach rows: {injection_approved_count}"
+        )
+    finally:
+        store.close()
+    return 2 if errors else 0
+
+
+async def run(args: argparse.Namespace) -> int:
+    if args.max_companies < 0:
+        raise ValueError("--max-companies must be >= 0")
+
+    output_dir = Path(getattr(args, "output_dir", "output"))
+    output_dir.mkdir(parents=True, exist_ok=True)
+    db_path = Path(getattr(args, "db", Path("data") / "leads.sqlite"))
+
+    review_requested = bool(
+        getattr(args, "list_review_queue", False)
+        or getattr(args, "approve_company", None)
+        or getattr(args, "reject_company", None)
+    )
+    if review_requested:
+        return handle_review(args, output_dir, db_path)
+
+    sources = {source.strip().lower() for source in args.sources.split(",") if source.strip()}
+    unknown = sources - {"pmmai", "indiamart", "gmaps"}
+    if unknown:
+        raise ValueError(f"Unknown sources: {', '.join(sorted(unknown))}")
+
+    store = LeadStore(db_path)
+    try:
+        timeout = httpx.Timeout(REQUEST_TIMEOUT)
+        limits = httpx.Limits(max_connections=8, max_keepalive_connections=4)
+        headers = {"User-Agent": USER_AGENT, "Accept": "text/html,application/pdf,*/*"}
+        async with httpx.AsyncClient(timeout=timeout, limits=limits, headers=headers) as client:
+            fetcher = PoliteFetcher(client)
+            discovered: list[Company] = []
+            if "pmmai" in sources:
+                try:
+                    discovered.extend(await discover_pmmai(fetcher))
+                except Exception as error:
+                    print(f"PMMAI discovery failed: {type(error).__name__}: {error}")
+            if "indiamart" in sources:
+                cities = tuple(city.strip().lower() for city in args.cities.split(",") if city.strip())
+                try:
+                    discovered.extend(await discover_indiamart(fetcher, cities))
+                except Exception as error:
+                    print(f"IndiaMART discovery failed: {type(error).__name__}: {error}")
+            if "gmaps" in sources:
+                try:
+                    known_keys = {
+                        normalize_name(item.company_name)
+                        for item in discovered
+                        if normalize_name(item.company_name)
+                    }
+                    gmaps_path = getattr(args, "gmaps_path", str(Path.home() / "gmapsdata"))
+                    discovered.extend(discover_gmaps(gmaps_path, known_keys=known_keys))
+                except Exception as error:
+                    print(f"Google Maps import failed: {type(error).__name__}: {error}")
+
+            companies = _dedupe(discovered)
+            companies = store.hydrate_from_existing(companies)
+            companies.sort(
+                key=lambda item: (
+                    not bool(item.phones),
+                    not bool(item.whatsapp),
+                    not bool(item.emails),
+                    item.company_name.casefold(),
+                )
+            )
+            if args.max_companies > 0:
+                companies = companies[: args.max_companies]
+            print(f"Discovered {len(companies)} unique candidate companies.")
+
+            if args.resolve_websites:
+                semaphore = asyncio.Semaphore(2)
+
+                async def resolve(company: Company) -> Company:
+                    if company.website:
+                        return company
+                    async with semaphore:
+                        try:
+                            company.website = await find_official_website(fetcher, company)
+                            if company.website:
+                                company.evidence = LeadStore._join(
+                                    company.evidence,
+                                    "website candidate found via DuckDuckGo; verify ownership",
+                                )
+                                company.verification_status = "website_candidate_review_required"
+                        except Exception as error:
+                            company.evidence = LeadStore._join(
+                                company.evidence, f"website lookup error: {type(error).__name__}"
+                            )
+                        return company
+
+                companies = await asyncio.gather(*(resolve(company) for company in companies))
+
+            companies = await crawl_many(fetcher, companies, concurrency=2)
+    finally:
+        store.close()
+
+    store = LeadStore(db_path)
+    try:
+        store.upsert_many(companies)
+        write_exports(store, output_dir, require_phone=not getattr(args, "include_no_phone", False))
+        injection_ready_count = len(
+            store.connection.execute(
+                "SELECT 1 FROM leads WHERE workflow_status = 'ready_for_human' "
+                "AND qualification_status = 'qualified_adjacent' AND application_focus = ?",
+                (INJECTION_MOULDING_FOCUS,),
+            ).fetchall()
+        )
+        injection_approved_count = len(
+            store.connection.execute(
+                "SELECT 1 FROM leads WHERE workflow_status = 'approved_for_outreach' "
+                "AND application_focus = ?",
+                (INJECTION_MOULDING_FOCUS,),
+            ).fetchall()
+        )
+    finally:
+        store.close()
+    qualified_count = sum(item.qualification_status == "qualified" for item in companies)
+    adjacent_count = sum(item.qualification_status == "qualified_adjacent" for item in companies)
+    ready_count = sum(item.workflow_status == "ready_for_human" for item in companies)
+    approved_count = sum(item.workflow_status == "approved_for_outreach" for item in companies)
+    print(
+        f"Processed {len(companies)} candidates: {qualified_count} catalogue-listed "
+        f"strict-fit, {adjacent_count} adjacent injection-machine candidates; "
+        f"{ready_count} awaiting human review, {approved_count} human-approved for outreach."
+    )
+    print(f"Strict-fit export (not yet final outreach): {output_dir / 'qualified_leads.csv'}")
+    print(f"Human review queue export: {output_dir / 'human_review_queue.csv'}")
+    print(f"Final human-approved outreach export: {output_dir / 'approved_outreach_leads.csv'}")
+    print(f"Injection-moulding focus leads export: {output_dir / 'injection_moulding_oem_leads.csv'}")
+    print(
+        "Injection-moulding review queue export: "
+        f"{output_dir / 'injection_moulding_review_queue.csv'}"
+    )
+    print(
+        "Final human-approved injection-moulding outreach export: "
+        f"{output_dir / 'injection_moulding_approved_outreach.csv'}"
+    )
+    print(
+        f"Injection-moulding review rows: {injection_ready_count}; "
+        f"approved outreach rows: {injection_approved_count}"
+    )
+    return 0
+
+
+def main() -> None:
+    args = parse_args()
+    raise SystemExit(asyncio.run(run(args)))
+
+
+if __name__ == "__main__":
+    main()

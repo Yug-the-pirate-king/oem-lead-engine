@@ -1,0 +1,92 @@
+name: Discover and enrich leads
+
+on:
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: "Comma-separated sources"
+        required: true
+        default: "pmmai,indiamart"
+        type: string
+      max_companies:
+        description: "Maximum unique candidates to check (0 = check all)"
+        required: true
+        default: "0"
+        type: string
+      resolve_websites:
+        description: "Search for missing official websites"
+        required: true
+        default: true
+        type: boolean
+  schedule:
+    - cron: "0 4 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oem-lead-pipeline-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  discover-enrich-export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      OEM_LEAD_USER_AGENT: ${{ vars.OEM_LEAD_USER_AGENT || 'OEMLeadStarter/0.1 (public-directory research; configure contact URL in repository variables)' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Run tests
+        run: python -m pytest -q
+      - name: Restore lead database
+        uses: actions/cache/restore@v4
+        with:
+          path: data/leads.sqlite
+          key: oem-leads-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            oem-leads-${{ github.ref_name }}-
+            oem-leads-
+      - name: Run pipeline
+        env:
+          INPUT_SOURCES: ${{ inputs.sources }}
+          INPUT_MAX_COMPANIES: ${{ inputs.max_companies }}
+          INPUT_RESOLVE_WEBSITES: ${{ inputs.resolve_websites }}
+        run: |
+          : "${INPUT_SOURCES:=pmmai,indiamart}"
+          : "${INPUT_MAX_COMPANIES:=0}"
+          : "${INPUT_RESOLVE_WEBSITES:=true}"
+          args=(--sources "$INPUT_SOURCES" --max-companies "$INPUT_MAX_COMPANIES" --output-dir output)
+          if [ "$INPUT_RESOLVE_WEBSITES" = "true" ]; then
+            args+=(--resolve-websites)
+          fi
+          python -m oem_lead_engine.cli "${args[@]}"
+      - name: Save lead database
+        if: always() && hashFiles('data/leads.sqlite') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: data/leads.sqlite
+          key: oem-leads-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oem-leads-${{ github.run_number }}
+          path: |
+            output/all_candidates.csv
+            output/qualified_leads.csv
+            output/adjacent_injection_oem_candidates.csv
+            output/injection_moulding_oem_leads.csv
+            output/injection_moulding_review_queue.csv
+            output/injection_moulding_approved_outreach.csv
+            output/review_candidates.csv
+            output/human_review_queue.csv
+            output/approved_outreach_leads.csv
+            data/leads.sqlite
+          if-no-files-found: warn
+          retention-days: 30

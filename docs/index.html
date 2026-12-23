@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>OEM Lead Engine — Mobile Console</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #131a2e;
+      --border: #232d4b;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --green: #22c55e;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      padding-bottom: 48px;
+    }
+    .wrap { max-width: 820px; margin: 0 auto; }
+    h1 { font-size: 1.35rem; margin: 0 0 4px; }
+    .sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 16px; }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    input, select, button {
+      font: inherit;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      background: #0e1526;
+      color: var(--text);
+    }
+    input[type="text"], input[type="password"] { flex: 1; min-width: 180px; }
+    button {
+      background: var(--accent);
+      border-color: var(--accent);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary { background: #1e293b; border-color: var(--border); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat b { display: block; font-size: 1.25rem; }
+    .stat span { color: var(--muted); font-size: 0.78rem; }
+    .lead {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+    .lead-head { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+    .lead-title { font-weight: 700; font-size: 1.02rem; }
+    .badge {
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #1e293b;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .meta { color: var(--muted); font-size: 0.85rem; margin: 6px 0 10px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-link {
+      display: inline-block;
+      text-decoration: none;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #fff;
+      background: var(--accent);
+    }
+    .btn-call { background: var(--green); color: #052e16; }
+    .btn-wa { background: #16a34a; }
+    .btn-web { background: #334155; }
+    .status-msg { font-size: 0.85rem; color: var(--amber); margin-top: 8px; }
+    label.file-btn {
+      display: inline-block;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #1e293b;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    #csvFile { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>OEM Lead Engine</h1>
+    <div class="sub">Mobile-ready lead viewer, 1-tap Call/WhatsApp, and GitHub Actions runner.</div>
+
+    <div class="panel">
+      <div class="row" style="margin-bottom: 10px;">
+        <button id="runBtn" type="button">Run Cloud Pipeline</button>
+        <label class="file-btn" for="csvFile">Open CSV File</label>
+        <input id="csvFile" type="file" accept=".csv" />
+        <button id="toggleSetup" class="secondary" type="button">GitHub Setup</button>
+      </div>
+      <div id="setupBox" style="display:none; margin-top: 10px;">
+        <div class="row" style="margin-bottom: 8px;">
+          <input id="ghRepo" type="text" placeholder="owner/repo (e.g. Yug-the-pirate-king/oem-lead-engine)" />
+          <input id="ghToken" type="password" placeholder="GitHub PAT (workflow scope, saved on this device)" />
+        </div>
+        <div class="row">
+          <input id="ghSources" type="text" value="pmmai,indiamart" placeholder="Sources" />
+          <input id="ghMax" type="text" value="0" placeholder="Max companies (0 = all)" style="max-width:120px" />
+          <button id="saveSetup" class="secondary" type="button">Save</button>
+        </div>
+      </div>
+      <div id="statusMsg" class="status-msg"></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b id="stTotal">0</b><span>Total Leads</span></div>
+      <div class="stat"><b id="stPhone">0</b><span>With Phone</span></div>
+      <div class="stat"><b id="stEmail">0</b><span>With Email</span></div>
+    </div>
+
+    <div class="panel">
+      <div class="row">
+        <input id="searchBox" type="text" placeholder="Search company, city, product, phone..." />
+        <select id="filterMode">
+          <option value="phone">Phone Required</option>
+          <option value="all">All Loaded</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="leadList"></div>
+  </div>
+
+  <script>
+    const els = {
+      runBtn: document.getElementById("runBtn"),
+      csvFile: document.getElementById("csvFile"),
+      toggleSetup: document.getElementById("toggleSetup"),
+      setupBox: document.getElementById("setupBox"),
+      ghRepo: document.getElementById("ghRepo"),
+      ghToken: document.getElementById("ghToken"),
+      ghSources: document.getElementById("ghSources"),
+      ghMax: document.getElementById("ghMax"),
+      saveSetup: document.getElementById("saveSetup"),
+      statusMsg: document.getElementById("statusMsg"),
+      searchBox: document.getElementById("searchBox"),
+      filterMode: document.getElementById("filterMode"),
+      leadList: document.getElementById("leadList"),
+      stTotal: document.getElementById("stTotal"),
+      stPhone: document.getElementById("stPhone"),
+      stEmail: document.getElementById("stEmail"),
+    };
+
+    let allLeads = [];
+
+    function cleanExcelPhone(raw) {
+      if (!raw) return "";
+      let s = String(raw).trim();
+      if (s.startsWith('="') && s.endsWith('"')) s = s.slice(2, -1);
+      return s;
+    }
+
+    function parseCSV(text) {
+      const rows = [];
+      let row = [], cell = "", inQuotes = false;
+      text = text.replace(/^\uFEFF/, "");
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i], next = text[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') { cell += '"'; i++; }
+          else if (ch === '"') inQuotes = false;
+          else cell += ch;
+        } else {
+          if (ch === '"') inQuotes = true;
+          else if (ch === ",") { row.push(cell); cell = ""; }
+          else if (ch === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+          else if (ch !== "\r") cell += ch;
+        }
+      }
+      if (cell.length || row.length) { row.push(cell); rows.push(row); }
+      if (!rows.length) return [];
+      const headers = rows[0];
+      return rows.slice(1).filter(r => r.some(Boolean)).map(r => {
+        const obj = {};
+        headers.forEach((h, idx) => obj[h] = r[idx] || "");
+        obj.phones = cleanExcelPhone(obj.phones);
+        obj.whatsapp = cleanExcelPhone(obj.whatsapp);
+        return obj;
+      });
+    }
+
+    function render() {
+      const q = els.searchBox.value.trim().toLowerCase();
+      const phoneOnly = els.filterMode.value === "phone";
+      const filtered = allLeads.filter(l => {
+        if (phoneOnly && !l.phones && !l.whatsapp) return false;
+        if (!q) return true;
+        return [l.company_name, l.city, l.product, l.phones, l.emails, l.source]
+          .some(v => (v || "").toLowerCase().includes(q));
+      });
+
+      els.stTotal.textContent = filtered.length;
+      els.stPhone.textContent = filtered.filter(l => l.phones).length;
+      els.stEmail.textContent = filtered.filter(l => l.emails).length;
+
+      els.leadList.innerHTML = filtered.slice(0, 200).map(l => {
+        const firstPhone = (l.phones || "").split(";")[0].trim();
+        const firstWa = (l.whatsapp || firstPhone || "").split(";")[0].trim().replace(/\D/g, "");
+        const firstEmail = (l.emails || "").split(";")[0].trim();
+        return `
+          <div class="lead">
+            <div class="lead-head">
+              <div class="lead-title">${escapeHtml(l.company_name)}</div>
+              <span class="badge">${escapeHtml(l.city || "India")}</span>
+            </div>
+            <div class="meta">
+              ${escapeHtml(l.product || "")}
+              ${l.phones ? `<br/>📞 ${escapeHtml(l.phones)}` : ""}
+              ${l.emails ? `<br/>✉️ ${escapeHtml(l.emails)}` : ""}
+            </div>
+            <div class="actions">
+              ${firstPhone ? `<a class="btn-link btn-call" href="tel:${encodeURIComponent(firstPhone)}">Call</a>` : ""}
+              ${firstWa ? `<a class="btn-link btn-wa" target="_blank" rel="noopener" href="https://wa.me/${firstWa}">WhatsApp</a>` : ""}
+              ${firstEmail ? `<a class="btn-link" href="mailto:${encodeURIComponent(firstEmail)}">Email</a>` : ""}
+              ${l.website ? `<a class="btn-link btn-web" target="_blank" rel="noopener" href="${escapeHtml(l.website)}">Website</a>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("") || '<div class="panel">Load a CSV export (e.g. all_candidates.csv) or run the local server to view leads.</div>';
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    els.csvFile.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      allLeads = parseCSV(await file.text());
+      els.statusMsg.textContent = `Loaded ${allLeads.length} leads from ${file.name}.`;
+      render();
+    });
+
+    els.searchBox.addEventListener("input", render);
+    els.filterMode.addEventListener("change", render);
+
+    els.toggleSetup.addEventListener("click", () => {
+      els.setupBox.style.display = els.setupBox.style.display === "none" ? "block" : "none";
+    });
+
+    function loadSettings() {
+      els.ghRepo.value = localStorage.getItem("ole_repo") || "Yug-the-pirate-king/oem-lead-engine";
+      els.ghToken.value = localStorage.getItem("ole_token") || "";
+    }
+
+    els.saveSetup.addEventListener("click", () => {
+      localStorage.setItem("ole_repo", els.ghRepo.value.trim());
+      localStorage.setItem("ole_token", els.ghToken.value.trim());
+      els.statusMsg.textContent = "GitHub settings saved on this device.";
+    });
+
+    els.runBtn.addEventListener("click", async () => {
+      // If running under local Python server, use /api/run; otherwise trigger GitHub Actions.
+      if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+        els.runBtn.disabled = true;
+        els.statusMsg.textContent = "Running local pipeline...";
+        try {
+          const r = await fetch("/api/run", { method: "POST" });
+          const data = await r.json();
+          els.statusMsg.textContent = data.message || "Done.";
+          await tryLoadLocalLeads();
+        } catch (err) {
+          els.statusMsg.textContent = "Local run failed: " + err.message;
+        } finally {
+          els.runBtn.disabled = false;
+        }
+        return;
+      }
+      const repo = els.ghRepo.value.trim();
+      const token = els.ghToken.value.trim();
+      if (!repo || !token) {
+        els.setupBox.style.display = "block";
+        els.statusMsg.textContent = "Enter your GitHub repo and PAT (workflow scope) in GitHub Setup first.";
+        return;
+      }
+      els.runBtn.disabled = true;
+      els.statusMsg.textContent = "Triggering GitHub Actions workflow...";
+      try {
+        const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/run_pipeline.yml/dispatches`, {
+          method: "POST",
+          headers: {
+            "Accept": "application/vnd.github+json",
+            "Authorization": `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            ref: "main",
+            inputs: {
+              sources: els.ghSources.value.trim() || "pmmai,indiamart",
+              max_companies: els.ghMax.value.trim() || "0",
+              resolve_websites: true,
+            },
+          }),
+        });
+        if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+        els.statusMsg.textContent = "Workflow started on GitHub Actions! Check Actions tab for the CSV artifact.";
+      } catch (err) {
+        els.statusMsg.textContent = "Failed to trigger workflow: " + err.message;
+      } finally {
+        els.runBtn.disabled = false;
+      }
+    });
+
+    async function tryLoadLocalLeads() {
+      try {
+        const res = await fetch("/api/leads");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data.leads)) {
+          allLeads = data.leads;
+          render();
+        }
+      } catch {}
+    }
+
+    loadSettings();
+    tryLoadLocalLeads().then(render);
+  </script>
+</body>
+</html>

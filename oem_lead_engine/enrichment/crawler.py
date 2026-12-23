@@ -1,0 +1,209 @@
+from __future__ import annotations
+
+import asyncio
+import io
+import re
+from datetime import UTC, datetime
+from urllib.parse import urljoin, urlsplit, urlunsplit
+
+from bs4 import BeautifulSoup
+from pypdf import PdfReader
+
+from ..catalogue import assess_catalogue_fit
+from ..config import (
+    MAX_CRAWL_PAGES,
+    MAX_PDF_BYTES,
+    MAX_PDFS_PER_SITE,
+    MAX_HTML_BYTES,
+)
+from ..fetcher import PoliteFetcher
+from ..models import Company
+from ..scrapers.common import merge_unique
+from .contacts import extract_contact_data
+
+PAGE_PRIORITY = (
+    "contact",
+    "enquiry",
+    "inquiry",
+    "reach",
+    "about",
+    "product",
+    "machine",
+    "series",
+    "spec",
+    "technical",
+)
+SKIP_PATH = re.compile(r"/(?:login|cart|checkout|privacy|terms|blog|news|careers)(?:/|$)", re.I)
+INTERNAL_SUFFIXES = (".pdf", ".jpg", ".jpeg", ".png", ".webp", ".zip")
+
+
+def _normalize_url(url: str) -> str:
+    parts = urlsplit(url)
+    path = parts.path or "/"
+    return urlunsplit((parts.scheme, parts.netloc, path.rstrip("/") or "/", "", ""))
+
+
+def _same_site(left: str, right: str) -> bool:
+    left_host = (urlsplit(left).hostname or "").lower().removeprefix("www.")
+    right_host = (urlsplit(right).hostname or "").lower().removeprefix("www.")
+    return bool(left_host and right_host and left_host == right_host)
+
+
+def _priority(url: str) -> tuple[int, str]:
+    path = urlsplit(url).path.lower()
+    for index, keyword in enumerate(PAGE_PRIORITY):
+        if keyword in path:
+            return index, path
+    return len(PAGE_PRIORITY), path
+
+
+def _extract_page(soup: BeautifulSoup, base_url: str) -> tuple[str, list[str], list[str]]:
+    for element in soup(["script", "style", "noscript", "svg"]):
+        if element.name == "script" and (element.get("type") or "").lower() == "application/ld+json":
+            continue
+        element.decompose()
+    text_parts = [
+        s.strip()
+        for s in soup.find_all(string=True)
+        if s.parent and s.parent.name != "script" and s.strip()
+    ]
+    text = " ".join(" ".join(text_parts).split())
+    links: list[str] = []
+    pdfs: list[str] = []
+    for anchor in soup.select("a[href]"):
+        target = urljoin(base_url, anchor.get("href", "").strip())
+        parts = urlsplit(target)
+        if parts.scheme not in {"http", "https"}:
+            continue
+        if not _same_site(base_url, target):
+            continue
+        if parts.path.lower().endswith(".pdf"):
+            # Preserve query parameters: some brochure links are signed URLs.
+            pdfs.append(urlunsplit((parts.scheme, parts.netloc, parts.path, parts.query, "")))
+        elif not parts.path.lower().endswith(INTERNAL_SUFFIXES) and not SKIP_PATH.search(parts.path):
+            links.append(_normalize_url(target))
+    return text, links, pdfs
+
+
+def _pdf_text(content: bytes) -> str:
+    try:
+        reader = PdfReader(io.BytesIO(content), strict=False)
+        return " ".join((page.extract_text() or "") for page in reader.pages[:2])
+    except Exception:
+        return ""
+
+
+async def crawl_company(
+    fetcher: PoliteFetcher,
+    company: Company,
+    *,
+    max_pages: int = MAX_CRAWL_PAGES,
+) -> Company:
+    if not company.website:
+        return assess_catalogue_fit(company, [])
+    raw_site = company.website.strip()
+    has_scheme = bool(urlsplit(raw_site).scheme)
+    start_url = raw_site if has_scheme else f"https://{raw_site}"
+    start_url = _normalize_url(start_url)
+
+    # Fetch the homepage first so we follow real links (e.g. enquiry.html)
+    # instead of burning requests on 400/404 guesses before the homepage.
+    queue = [start_url]
+    visited: set[str] = set()
+    pdf_seen: set[str] = set()
+    evidence: list[str] = []
+    website_pages: list[tuple[str, str]] = []
+    all_contacts: dict[str, set[str]] = {"emails": set(), "phones": set(), "whatsapp": set()}
+    pages_crawled = 0
+    attempts = 0
+    max_attempts = max_pages * 3
+    tried_http_fallback = False
+
+    while queue and pages_crawled < max_pages and attempts < max_attempts:
+        if fetcher.is_rate_limited(start_url):
+            break
+        queue = sorted(dict.fromkeys(queue), key=_priority)
+        current = queue.pop(0)
+        if current in visited or not _same_site(start_url, current):
+            continue
+        visited.add(current)
+        attempts += 1
+        is_pdf_url = current.lower().endswith(".pdf")
+        response = await fetcher.get(
+            current,
+            max_bytes=MAX_PDF_BYTES if is_pdf_url else MAX_HTML_BYTES,
+        )
+        if response is None:
+            if (
+                not has_scheme
+                and not tried_http_fallback
+                and pages_crawled == 0
+                and current == start_url
+                and start_url.startswith("https://")
+            ):
+                tried_http_fallback = True
+                start_url = "http://" + start_url[len("https://") :]
+                queue = [start_url]
+            continue
+        content_type = response.headers.get("content-type", "").lower()
+        is_pdf_magic = response.content.lstrip()[:5] == b"%PDF-"
+        if "pdf" in content_type or current.lower().endswith(".pdf") or is_pdf_magic:
+            if len(pdf_seen) < MAX_PDFS_PER_SITE:
+                pdf_seen.add(current)
+                text = _pdf_text(response.content)
+                contacts = extract_contact_data(BeautifulSoup("", "html.parser"), text)
+                for key in all_contacts:
+                    all_contacts[key].update(contacts[key])
+                if text:
+                    evidence.append(f"PDF: {current}")
+                    website_pages.append((current, text))
+            continue
+        if content_type and "html" not in content_type and "xhtml" not in content_type:
+            continue
+        soup = BeautifulSoup(response.text, "html.parser")
+        text, links, pdfs = _extract_page(soup, str(response.url))
+        if not _same_site(start_url, str(response.url)):
+            # Never treat a redirect to a directory or unrelated domain as
+            # first-party company evidence.
+            continue
+        pages_crawled += 1
+        website_pages.append((str(response.url), text))
+        contacts = extract_contact_data(soup, text)
+        for key in all_contacts:
+            all_contacts[key].update(contacts[key])
+        evidence.append(str(response.url))
+        queue.extend(link for link in links if link not in visited)
+        queue.extend(
+            pdf for pdf in pdfs
+            if pdf not in pdf_seen and len(pdf_seen) < MAX_PDFS_PER_SITE
+        )
+
+    company.emails = merge_unique(company.emails, sorted(all_contacts["emails"]))
+    company.phones = merge_unique(company.phones, sorted(all_contacts["phones"]))
+    company.whatsapp = merge_unique(company.whatsapp, sorted(all_contacts["whatsapp"]))
+    company.evidence = merge_unique(company.evidence, evidence)
+    company.crawled_at = datetime.now(UTC).isoformat(timespec="seconds")
+    return assess_catalogue_fit(company, website_pages)
+
+
+async def crawl_many(
+    fetcher: PoliteFetcher,
+    companies: list[Company],
+    *,
+    concurrency: int = 2,
+) -> list[Company]:
+    semaphore = asyncio.Semaphore(concurrency)
+
+    async def _crawl(company: Company) -> Company:
+        async with semaphore:
+            try:
+                return await crawl_company(fetcher, company)
+            except Exception as error:
+                company.evidence = "; ".join(
+                    filter(None, [company.evidence, f"crawl error: {type(error).__name__}"])
+                )
+                company.qualification_status = "unverified"
+                company.qualification_reason = f"Crawl failed: {type(error).__name__}"
+                return company
+
+    return await asyncio.gather(*(_crawl(company) for company in companies))
