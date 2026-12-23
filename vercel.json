@@ -1,4 +1,7 @@
 {
   "version": 2,
-  "outputDirectory": "docs"
+  "outputDirectory": "docs",
+  "rewrites": [
+    { "source": "/api/trigger-cloud", "destination": "/api/index" }
+  ]
 }

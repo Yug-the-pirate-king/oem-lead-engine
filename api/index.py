@@ -8,6 +8,9 @@ from http.server import BaseHTTPRequestHandler
 
 
 class handler(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        self._reply(200, {"ok": True, "service": "oem-lead-engine-cloud-trigger"})
+
     def do_POST(self) -> None:
         token = os.getenv("OEM_GITHUB_TOKEN", "").strip()
         repo = os.getenv("OEM_GITHUB_REPO", "Yug-the-pirate-king/oem-lead-engine").strip()
