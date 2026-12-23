@@ -61,18 +61,39 @@ jobs:
         if: contains(inputs.sources || 'pmmai,plastivision,indiamart,gmaps', 'gmaps')
         continue-on-error: true
         env:
-          GMAPS_KEYWORDS: ${{ inputs.gmaps_keywords || 'injection molding machine manufacturer India' }}
+          GMAPS_KEYWORDS: ${{ inputs.gmaps_keywords || '' }}
         run: |
           mkdir -p gmapsdata
-          printf '%s\n' "$GMAPS_KEYWORDS" > gmapsdata/queries.txt
+          if [ -n "$GMAPS_KEYWORDS" ] && [ "$GMAPS_KEYWORDS" != "injection molding machine manufacturer India" ]; then
+            printf '%s\n' "$GMAPS_KEYWORDS" | tr ';' '\n' > gmapsdata/queries.txt
+          else
+            cat <<'EOF' > gmapsdata/queries.txt
+          injection molding machine manufacturer India
+          plastic injection moulding machine manufacturer Ahmedabad
+          injection molding machine manufacturer Mumbai
+          injection molding machine manufacturer Pune
+          injection molding machine manufacturer Rajkot
+          injection molding machine manufacturer Vadodara
+          injection molding machine manufacturer Chennai
+          injection molding machine manufacturer Coimbatore
+          injection molding machine manufacturer Bengaluru
+          injection molding machine manufacturer Delhi NCR
+          injection molding machine manufacturer Faridabad
+          injection molding machine manufacturer Noida
+          injection molding machine manufacturer Surat
+          injection molding machine manufacturer Kolkata
+          injection molding machine manufacturer Hyderabad
+          vertical injection molding machine manufacturer India
+          EOF
+          fi
           docker run --rm \
             -v "${{ github.workspace }}/gmapsdata:/gmapsdata" \
             gosom/google-maps-scraper:latest \
             -input /gmapsdata/queries.txt \
             -results /gmapsdata/results.csv \
-            -depth 1 \
-            -c 2 \
-            -exit-on-inactivity 3m
+            -depth 2 \
+            -c 4 \
+            -exit-on-inactivity 5m
       - name: Run pipeline
         env:
           INPUT_SOURCES: ${{ inputs.sources }}
