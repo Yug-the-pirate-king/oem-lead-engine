@@ -1,16 +1,19 @@
 # Catalogue-Fit Industrial OEM Lead Pipeline
 
-A strict, evidence-first pipeline and human-review workflow focused on Indian injection-moulding machine OEMs that may fit the centralized oil/grease lubrication products in the supplied JainTech/JTHL catalogue. PMMAI, IndiaMART, and local Google Maps CSV exports are discovery sources only; none is treated as proof that a company is an OEM or needs lubrication equipment.
+A strict, evidence-first pipeline and human-review workflow focused on Indian injection-moulding machine OEMs that may fit the centralized oil/grease lubrication products in the supplied JainTech/JTHL catalogue. PMMAI, the Plastivision exhibitor CSV, IndiaMART, and local Google Maps CSV exports are discovery sources only; none is treated as proof that a company is an OEM or needs lubrication equipment.
 
 > **100% accuracy cannot be guaranteed from public web pages.** The automated gate is deliberately strict to keep false positives near zero, and the final outreach exports contain only leads a named human reviewer has explicitly approved. See [CATALOGUE_FIT_RULES.md](CATALOGUE_FIT_RULES.md).
 
 ## What it does
 
-- Reads PMMAI's public member table and IndiaMART's configured `?biz=10` pages as leads to investigate.
+- Reads PMMAI's public member table, Plastivision's public exhibitor CSV, and IndiaMART's configured `?biz=10` pages as leads to investigate. The Plastivision CSV contains names and a country tag only, so it is filtered to India-tagged machinery-related names and kept as a low-precision discovery source.
 - Optionally imports matching row(s) from a local Google Maps CSV export/directory (`--sources gmaps --gmaps-path ...`); this is a discovery input only.
 - Optionally looks up an official website using DuckDuckGo HTML search (`--resolve-websites`).
-- Crawls up to five same-domain pages, prioritizing contact/about/product/spec pages, plus up to two linked PDFs (first two text-readable pages).
+- Resolves duplicates conservatively: exact normalized/legal-suffix matches merge, and fuzzy matches (`rapidfuzz` WRatio >= 85) merge only when corroborated by a shared non-directory website host, shared non-free corporate email domain, or shared phone number. Ambiguous matches stay separate.
+- Tags each candidate with a discovery `source_tier` (`association_directory`, `trade_show`, `b2b_marketplace`, `government_trade_data`, `geo_cluster`, or `direct_search`) and keeps the highest-signal tier when sources merge. A tier is prioritization metadata only and never upgrades qualification.
+- Crawls up to five same-domain pages, prioritizing contact/about/product/spec pages, plus up to two linked PDFs (first four text-readable pages). Main page text is extracted with `trafilatura` + `ftfy` (with a BeautifulSoup fallback), and PDF text is cleaned before evidence extraction.
 - Extracts public email addresses, Indian phone numbers, and WhatsApp links.
+- Extracts technical machine-parameter signals (`clamping force`, `tie-bar spacing`, `screw diameter`, `shot weight`, `tonnage`, `injection pressure`, and toggle/servo-hydraulic/all-electric language) into `technical_specs` JSON. These are discovery/review hints only and never qualification proof.
 - Converts first-party page evidence into structured JSON claims (`evidence_claims`) with claim type, value, source URL, exact quote, and verification status.
 - Runs independent verifier roles before any candidate enters the human loop:
   - **Quote verifier** — each claim's exact quote must occur verbatim on the cited first-party page and host; unverified claims are never used as published OEM/fit evidence.
@@ -18,7 +21,8 @@ A strict, evidence-first pipeline and human-review workflow focused on Indian in
   - **OEM verifier** — a verified manufacturer statement must be present and not negated in context.
   - **Catalogue-fit verifier** — verified application, manufacturer, and explicit/local-lubrication claims must occur within the proximity window on the same page. Injection-moulding machinery is the primary commercial focus and is classified as `application_focus=injection_moulding` only when verified focus evidence is **component-specific** (lubrication tied locally to toggle, tie bars, clamping/injection unit, platens, guideways, bearings, etc.) or **system-level** (explicit centralized/automatic, one-shot, progressive, or similar lubrication-system evidence). It remains `qualified_adjacent` because the catalogue does not explicitly list injection-moulding machines.
   - **Adversarial rejection verifier** — reseller/dealer, moulder/job-work, used-machine, trader, negated-OEM, and catalogue-supplier signals are rejected unless the rejection phrase itself is explicitly negated; conflicting evidence fails closed.
-- Stores claims, injection-focus details/evidence, per-agent verification results, qualification status, workflow status, evidence fingerprint, and review events in SQLite.
+- Stores claims, injection-focus details/evidence, `source_tier`, `technical_specs`, per-agent verification results, qualification status, workflow status, evidence fingerprint, and review events in SQLite. Legacy databases are migrated in place and missing `source_tier` values are backfilled from the stored source.
+- Validates every export before writing it: required names/sources, allowed statuses, valid emails and Indian phone numbers, structured evidence/report/fingerprint for qualified records, focus fields for `qualified_adjacent`, and human approval metadata for final outreach. An invalid record raises `DataValidationError` and blocks that CSV export instead of writing corrupt output.
 - Exports automated-stage evidence lists, dedicated injection-moulding focus lists, and a separate **human-approved final outreach list**. Only records in `workflow_status=approved_for_outreach` appear in the final lists.
 - Runs manually or weekly through GitHub Actions. The workflow caches the SQLite database between runs and uploads CSV/database artifacts.
 
@@ -59,13 +63,13 @@ py -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
-python -m oem_lead_engine.cli --sources pmmai,indiamart --resolve-websites --max-companies 0
+python -m oem_lead_engine.cli --sources pmmai,plastivision,indiamart --resolve-websites --max-companies 0
 ```
 
 Optional local Google Maps CSV import:
 
 ```powershell
-python -m oem_lead_engine.cli --sources pmmai,indiamart,gmaps --gmaps-path "$HOME\gmapsdata" --resolve-websites --max-companies 0
+python -m oem_lead_engine.cli --sources pmmai,plastivision,indiamart,gmaps --gmaps-path "$HOME\gmapsdata" --resolve-websites --max-companies 0
 ```
 
 Website discovery makes one search-engine request for each record missing a website. It is enabled in the example command and Actions workflow so PMMAI records without a site can be checked.
@@ -105,7 +109,7 @@ Then open `http://127.0.0.1:8000` (or the hosted GitHub Pages site in `docs/inde
 Useful options:
 
 ```text
---sources pmmai,indiamart,gmaps  Sources to run (local gmaps CSV import is optional)
+--sources pmmai,plastivision,indiamart,gmaps  Sources to run (local gmaps CSV import is optional)
 --cities ahmedabad,pune          IndiaMART city slugs (defaults are in config.py)
 --gmaps-path ~/gmapsdata         Local Google Maps CSV file/directory for the gmaps source
 --max-companies 0                Maximum unique candidates to check; 0 means all
@@ -128,8 +132,11 @@ The workflow uses no secrets. It uploads `all_candidates.csv`, `qualified_leads.
 
 ## Responsible use and limitations
 
-- Check each source's current terms, robots.txt, and permitted use before running. The HTTP client obeys robots.txt and uses a per-host delay; it does not disguise itself, work around blocks, or retry rate-limit responses. Google Maps CSV import relies on files you already have and must comply with the terms that apply to those files.
+- Check each source's current terms, robots.txt, and permitted use before running. The HTTP client obeys robots.txt and uses a per-host delay; it does not disguise itself, work around blocks, or retry rate-limit responses. Google Maps CSV import relies on files you already have and must comply with the terms that apply to those files. If robots.txt cannot be checked, the fetcher fails closed and skips the request.
 - Public directories and websites can return 403/429, change markup, or provide stale/incorrect information. A blocked source is reported and skipped.
+- **Plastivision is discovery-only.** Its public exhibitor CSV linked from the exhibitor page lists names and a country/remark column, with no product category, website, or contacts. The parser keeps India-tagged rows whose names match a conservative machine keyword, splits obvious shared-booth slash entries, and excludes job-work/spares/trader names. Those candidates remain unverified until a first-party website and verified evidence exist; a trade-show listing never proves OEM status or catalogue fit.
+- **Technical-spec signals are hints, not verified specifications.** Regex matches for clamping force, tie-bar spacing, screw diameter, shot weight, tonnage, injection pressure, and machine type can be incomplete or misread and are stored separately from verified `evidence_claims`. They never upgrade a candidate's qualification status.
+- **Exact-quote checks use the cleaned, main-content page text** extracted by `trafilatura`/`ftfy` (or the BeautifulSoup fallback). Footer-only or boilerplate-only claims may be dropped by main-content extraction; that fails closed rather than promoting unverified evidence. Scanned PDFs are not OCR'd, so image-only brochures cannot be qualification proof.
 - **Injection moulding is the primary focus, but remains `qualified_adjacent`.** The supplied catalogue does not explicitly name plastic injection-moulding machines in its visible application list, so these candidates are never relabelled as catalogue-listed `qualified` or included in `qualified_leads.csv`. A human may approve an adjacent candidate, but it stays labelled `qualified_adjacent` and appears in the dedicated `injection_moulding_*` exports only when `application_focus=injection_moulding` and the workflow status matches.
 - Injection-specific focus evidence is fail-closed: **component-specific** requires a verified lubrication quote within 350 characters of a named injection-machine component (toggle, tie bars, clamping or injection unit, platens, guideways, bearings, etc.); **system-level** requires a verified explicit lubrication-system quote such as centralized/automatic oil/grease lubrication, one-shot lubrication, or progressive lubrication. Injection fallback claims without a locally verified injection component do not qualify.
 - Verbatim quote verification proves only that a quote was present on the cited page at crawl time. It does not prove current buying intent, budget, or that the company actually buys lubrication equipment. A website can still be stale or misleading.
@@ -137,7 +144,6 @@ The workflow uses no secrets. It uploads `all_candidates.csv`, `qualified_leads.
 - Conflicting evidence fails closed: a verified reseller/dealer, trader, moulder/job-work, used-machine, or negated-manufacturer signal rejects the candidate even if another page looked qualified. Explicit disclaimers such as “we do not offer job work” are treated as negated rejection phrases, not disqualifiers.
 - A zero-row qualified, adjacent, focused, or approved export is valid: missing public proof is not filled in by guesswork.
 - The current discovery sources are focused on injection-moulding machinery. Other catalogue applications need their own compliant discovery sources before they can be assessed; when found on first-party pages they remain in the general strict-fit exports with a blank `application_focus`.
-- Scanned/image-only brochure pages are not OCR'd by this starter; they cannot be used as qualification proof until OCR support is added or the page is manually reviewed.
 - The crawler makes only a few page requests per domain, does not submit forms, and limits PDF downloads.
 - Contact details are only collected when publicly present on the source pages; no inbox deliverability checks are made.
 - Configure `OEM_LEAD_USER_AGENT` with a contact URL/email if you run this regularly.
@@ -153,11 +159,17 @@ oem_lead_engine/
     verification.py
   cli.py
   config.py
+  entity_resolution.py
   fetcher.py
   injection_moulding.py
   models.py
+  source_tiers.py
+  technical_specs.py
+  text_processing.py
+  validation.py
   scrapers/
     gmaps.py
+    tradeshows.py
   enrichment/
   storage.py
 tests/

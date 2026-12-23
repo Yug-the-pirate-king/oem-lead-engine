@@ -26,6 +26,7 @@ from ..injection_moulding import (
 )
 from ..models import Company, workflow_status_for
 from ..scrapers.common import host_is_directory
+from ..technical_specs import extract_technical_specs_from_pages
 from .claims import (
     EvidenceClaim,
     claims_to_json,
@@ -799,6 +800,8 @@ def verify_company_evidence(
         "workflow_status": workflow_status,
         "application_focus": company.application_focus,
         "injection_focus": injection_focus,
+        "source_tier": company.source_tier,
+        "technical_specs": extract_technical_specs_from_pages(website_pages),
         "evidence_fingerprint": fingerprint,
         "claim_counts": {
             status: sum(1 for claim in claims if claim.status == status)

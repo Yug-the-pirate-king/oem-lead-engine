@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import csv
-import re
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from .entity_resolution import normalize_name
 from .injection_moulding import INJECTION_MOULDING_FOCUS
 from .models import Company, workflow_status_for
+from .source_tiers import best_tier, tier_for_source
+from .validation import validate_export_records
 
 COLUMNS = tuple(Company.__dataclass_fields__)
 MERGE_FIELDS = frozenset({"emails", "phones", "whatsapp", "source", "evidence"})
@@ -19,16 +21,6 @@ COLUMN_DEFAULTS = {
     "workflow_status": "unverified",
 }
 DECIDABLE_STATUSES = {"qualified", "qualified_adjacent"}
-
-
-def normalize_name(name: str) -> str:
-    value = re.sub(r"[^a-z0-9]+", " ", name.casefold())
-    value = re.sub(
-        r"\b(private limited|pvt ltd|pvt|limited|ltd|llp|india|company|co)\b",
-        " ",
-        value,
-    )
-    return " ".join(value.split())
 
 
 class LeadStore:
@@ -78,6 +70,17 @@ class LeadStore:
             """,
             (INJECTION_MOULDING_FOCUS,),
         )
+        missing_tiers = self.connection.execute(
+            "SELECT company_key, source FROM leads "
+            "WHERE source_tier IS NULL OR TRIM(source_tier) = ''"
+        ).fetchall()
+        for row in missing_tiers:
+            tier = tier_for_source(str(row["source"] or ""))
+            if tier:
+                self.connection.execute(
+                    "UPDATE leads SET source_tier = ? WHERE company_key = ?",
+                    (tier, row["company_key"]),
+                )
         self.connection.execute(
             """
             CREATE TABLE IF NOT EXISTS review_events (
@@ -112,6 +115,10 @@ class LeadStore:
     ) -> dict[str, Any]:
         incoming = dict(raw_incoming)
         if existing is None:
+            incoming["source_tier"] = best_tier(
+                str(incoming.get("source_tier") or ""),
+                tier_for_source(str(incoming.get("source") or "")),
+            )
             if not incoming.get("workflow_status"):
                 incoming["workflow_status"] = workflow_status_for(
                     str(incoming.get("qualification_status") or "")
@@ -123,10 +130,17 @@ class LeadStore:
                 incoming[field] = self._join(
                     str(existing.get(field) or ""), str(incoming.get(field) or "")
                 )
-            elif field in {"application_focus", "focus_evidence"}:
-                # Focus is derived from the latest verified evidence; a blank
-                # value means the fresh assessment is not injection-focused.
+            elif field in {"application_focus", "focus_evidence", "technical_specs"}:
+                # Derived from the latest assessment; a blank value means the
+                # fresh crawl/assessment has no such evidence.
                 incoming[field] = str(incoming.get(field) or "")
+            elif field == "source_tier":
+                incoming[field] = best_tier(
+                    str(existing.get(field) or ""),
+                    str(incoming.get(field) or ""),
+                    tier_for_source(str(existing.get("source") or "")),
+                    tier_for_source(str(incoming.get("source") or "")),
+                )
             elif field in REVIEW_FIELDS or field == "workflow_status":
                 continue
             elif not incoming.get(field) and existing.get(field):
@@ -217,6 +231,7 @@ class LeadStore:
             "phones",
             "whatsapp",
             "source",
+            "source_tier",
             "evidence",
         )
         merge_fields = {"emails", "phones", "whatsapp", "source", "evidence"}
@@ -234,6 +249,11 @@ class LeadStore:
                         setattr(company, field, self._join(old_value, incoming_value))
                     elif not incoming_value and old_value:
                         setattr(company, field, old_value)
+                company.source_tier = best_tier(
+                    company.source_tier,
+                    previous.source_tier,
+                    tier_for_source(company.source),
+                )
             hydrated.append(company)
         return hydrated
 
@@ -382,9 +402,10 @@ class LeadStore:
             "company_name COLLATE NOCASE",
             tuple(params),
         ).fetchall()
+        raw_records = [dict(row) for row in rows]
+        validate_export_records(raw_records)
         rows_out: list[dict[str, object]] = []
-        for row in rows:
-            record = dict(row)
+        for record in raw_records:
             for col in ("phones", "whatsapp"):
                 val = str(record.get(col) or "")
                 if val and '"' not in val:

@@ -5,6 +5,7 @@ import re
 from bs4 import BeautifulSoup
 
 from ..models import Company
+from ..source_tiers import tier_for_source
 
 OEM_MACHINE_RE = re.compile(
     r"\binjection[\s-]*mould(?:ing|er)?\s*(?:m/c|machinery|machines?|press(?:es)?)\b"
@@ -128,4 +129,5 @@ def source_record(
         profile_url=profile_url,
         evidence=evidence,
         verification_status="directory_match_review_required",
+        source_tier=tier_for_source(source),
     )

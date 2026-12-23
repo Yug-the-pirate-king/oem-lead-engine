@@ -10,6 +10,8 @@ from .injection_moulding import (
 )
 from .models import Company
 from .scrapers.common import host_is_directory
+from .source_tiers import best_tier, tier_for_source
+from .technical_specs import extract_technical_specs_from_pages, technical_specs_json
 
 if TYPE_CHECKING:
     from .agents.claims import EvidenceClaim
@@ -256,6 +258,10 @@ def _assess_catalogue_fit_baseline(
     company.fit_evidence = ""
     company.application_focus = ""
     company.focus_evidence = ""
+    company.source_tier = best_tier(
+        company.source_tier, tier_for_source(company.source)
+    )
+    company.technical_specs = technical_specs_json(website_pages)
     company.qualification_status = "unverified"
     company.qualification_reason = ""
 

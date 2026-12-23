@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 
 from ..enrichment.contacts import _phone_sort_key, normalize_indian_phone
 from ..models import Company
+from ..source_tiers import GEO_CLUSTER
 from .common import clean_text, host_is_directory, is_machine_oem_candidate, valid_email
 
 _JOB_TOPIC_RE = re.compile(r"injection|mould|mold|plastic\s+machin", re.IGNORECASE)
@@ -168,6 +169,7 @@ def parse_gmaps_csv(
                     profile_url=maps_link,
                     evidence=f"Google Maps ({category or 'listing'}): {raw_title}",
                     verification_status="directory_match_review_required",
+                    source_tier=GEO_CLUSTER,
                 )
             )
     return results

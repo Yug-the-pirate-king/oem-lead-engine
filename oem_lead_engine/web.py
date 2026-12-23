@@ -3,7 +3,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import sqlite3
 import subprocess
 import sys
 import urllib.error
@@ -35,18 +34,17 @@ def _load_local_env() -> None:
 def _load_leads(db_path: Path, *, include_no_phone: bool = True) -> list[dict[str, str]]:
     if not db_path.is_file():
         return []
-    conn = sqlite3.connect(db_path, timeout=30.0)
-    conn.row_factory = sqlite3.Row
+    store = LeadStore(db_path)
     try:
         where_clause = "" if include_no_phone else "WHERE (phones != '' OR whatsapp != '') "
-        rows = conn.execute(
+        rows = store.connection.execute(
             f"SELECT {', '.join(COLUMNS)} FROM leads {where_clause}"
             "ORDER BY (phones = '') ASC, (whatsapp = '') ASC, (emails = '') ASC, "
             "company_name COLLATE NOCASE"
         ).fetchall()
         return [{col: str(row[col] or "") for col in COLUMNS} for row in rows]
     finally:
-        conn.close()
+        store.close()
 
 
 class LeadWebHandler(SimpleHTTPRequestHandler):
@@ -89,7 +87,7 @@ class LeadWebHandler(SimpleHTTPRequestHandler):
         body = self._read_json_body()
 
         if path == "/api/run":
-            sources = str(body.get("sources") or "pmmai,indiamart,gmaps").strip()
+            sources = str(body.get("sources") or "pmmai,plastivision,indiamart,gmaps").strip()
             cities = str(body.get("cities") or "").strip()
             max_companies = str(body.get("max_companies") if body.get("max_companies") is not None else "150").strip()
             gmaps_path = str(body.get("gmaps_path") or "").strip()
@@ -179,7 +177,7 @@ class LeadWebHandler(SimpleHTTPRequestHandler):
                 {
                     "ref": "main",
                     "inputs": {
-                        "sources": str(body.get("sources") or "pmmai,indiamart,gmaps"),
+                        "sources": str(body.get("sources") or "pmmai,plastivision,indiamart,gmaps"),
                         "gmaps_keywords": str(body.get("gmaps_keywords") or "injection molding machine manufacturer India"),
                         "max_companies": str(body.get("max_companies") if body.get("max_companies") is not None else "150"),
                         "resolve_websites": bool(body.get("resolve_websites", False)),

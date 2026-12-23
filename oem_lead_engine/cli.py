@@ -11,12 +11,14 @@ import httpx
 from .config import DEFAULT_CITIES, REQUEST_TIMEOUT, USER_AGENT
 from .enrichment.crawler import crawl_many
 from .enrichment.website_search import find_official_website
+from .entity_resolution import dedupe_companies
 from .fetcher import PoliteFetcher
 from .injection_moulding import INJECTION_MOULDING_FOCUS
 from .models import Company
 from .scrapers.gmaps import discover_gmaps
 from .scrapers.indiamart import discover_indiamart
 from .scrapers.pmmai import discover_pmmai
+from .scrapers.tradeshows import discover_plastivision
 from .storage import LeadStore, normalize_name
 
 EXPORTS: tuple[
@@ -70,8 +72,8 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--sources",
-        default="pmmai,indiamart,gmaps",
-        help="Comma-separated discovery sources: pmmai,indiamart,gmaps",
+        default="pmmai,plastivision,indiamart,gmaps",
+        help="Comma-separated discovery sources: pmmai,plastivision,indiamart,gmaps",
     )
     parser.add_argument("--cities", default=",".join(DEFAULT_CITIES))
     parser.add_argument("--max-companies", type=int, default=0, help="0 means no limit")
@@ -129,24 +131,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def _dedupe(companies: list[Company]) -> list[Company]:
-    result: dict[str, Company] = {}
-    for company in companies:
-        key = normalize_name(company.company_name)
-        if not key:
-            continue
-        current = result.get(key)
-        if current is None:
-            result[key] = company
-            continue
-        current.source = LeadStore._join(current.source, company.source)
-        current.emails = LeadStore._join(current.emails, company.emails)
-        current.phones = LeadStore._join(current.phones, company.phones)
-        current.whatsapp = LeadStore._join(current.whatsapp, company.whatsapp)
-        for field in ("city", "product", "contact_person", "website", "profile_url"):
-            if not getattr(current, field) and getattr(company, field):
-                setattr(current, field, getattr(company, field))
-        current.evidence = LeadStore._join(current.evidence, company.evidence)
-    return list(result.values())
+    return dedupe_companies(companies)
 
 
 def write_exports(store: LeadStore, output_dir: Path, *, require_phone: bool = True) -> None:
@@ -298,7 +283,7 @@ async def run(args: argparse.Namespace) -> int:
         return handle_review(args, output_dir, db_path)
 
     sources = {source.strip().lower() for source in args.sources.split(",") if source.strip()}
-    unknown = sources - {"pmmai", "indiamart", "gmaps"}
+    unknown = sources - {"pmmai", "plastivision", "indiamart", "gmaps"}
     if unknown:
         raise ValueError(f"Unknown sources: {', '.join(sorted(unknown))}")
 
@@ -315,6 +300,11 @@ async def run(args: argparse.Namespace) -> int:
                     discovered.extend(await discover_pmmai(fetcher))
                 except Exception as error:
                     print(f"PMMAI discovery failed: {type(error).__name__}: {error}")
+            if "plastivision" in sources:
+                try:
+                    discovered.extend(await discover_plastivision(fetcher))
+                except Exception as error:
+                    print(f"Plastivision discovery failed: {type(error).__name__}: {error}")
             if "indiamart" in sources:
                 cities = tuple(city.strip().lower() for city in args.cities.split(",") if city.strip())
                 try:

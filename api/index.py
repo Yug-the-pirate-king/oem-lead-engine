@@ -32,7 +32,7 @@ class handler(BaseHTTPRequestHandler):
             {
                 "ref": "main",
                 "inputs": {
-                    "sources": str(body.get("sources") or "pmmai,indiamart,gmaps"),
+                    "sources": str(body.get("sources") or "pmmai,plastivision,indiamart,gmaps"),
                     "gmaps_keywords": str(
                         body.get("gmaps_keywords") or "injection molding machine manufacturer India"
                     ),

@@ -33,17 +33,24 @@ def _is_company_domain(url: str) -> bool:
     return not host_is_directory(host)
 
 
+TECHNICAL_DISCOVERY_TERMS = '"injection moulding machine" OR "toggle type" OR "servo hydraulic"'
+
+
+def build_website_query(company: Company) -> str:
+    """Build a discovery query that includes technical machine terminology."""
+    parts = [f'"{company.company_name}"']
+    if company.city:
+        parts.append(f'"{company.city}"')
+    parts.append(TECHNICAL_DISCOVERY_TERMS)
+    parts.append("manufacturer India official")
+    return " ".join(parts)
+
+
 async def find_official_website(
     fetcher: PoliteFetcher,
     company: Company,
 ) -> str:
-    query = " ".join(
-        part for part in (
-            f'"{company.company_name}"',
-            f'"{company.city}"' if company.city else "",
-            "injection moulding machine manufacturer India official",
-        ) if part
-    )
+    query = build_website_query(company)
     response = await fetcher.get(SEARCH_URL + quote_plus(query))
     if response is None:
         return ""

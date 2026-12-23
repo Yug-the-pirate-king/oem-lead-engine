@@ -34,6 +34,8 @@ class Company:
     reviewed_by: str = ""
     review_notes: str = ""
     reviewed_at: str = ""
+    source_tier: str = ""
+    technical_specs: str = ""
 
     def to_dict(self) -> dict[str, str]:
         return asdict(self)

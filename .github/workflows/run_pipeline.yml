@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       sources:
-        description: "Comma-separated sources (pmmai,indiamart,gmaps)"
+        description: "Comma-separated sources (pmmai,plastivision,indiamart,gmaps)"
         required: true
-        default: "pmmai,indiamart,gmaps"
+        default: "pmmai,plastivision,indiamart,gmaps"
         type: string
       gmaps_keywords:
         description: "Google Maps search query (used when gmaps is in sources)"
@@ -58,7 +58,7 @@ jobs:
             oem-leads-${{ github.ref_name }}-
             oem-leads-
       - name: Run Google Maps scraper (optional)
-        if: contains(inputs.sources || 'pmmai,indiamart,gmaps', 'gmaps')
+        if: contains(inputs.sources || 'pmmai,plastivision,indiamart,gmaps', 'gmaps')
         continue-on-error: true
         env:
           GMAPS_KEYWORDS: ${{ inputs.gmaps_keywords || 'injection molding machine manufacturer India' }}
@@ -79,7 +79,7 @@ jobs:
           INPUT_MAX_COMPANIES: ${{ inputs.max_companies }}
           INPUT_RESOLVE_WEBSITES: ${{ inputs.resolve_websites }}
         run: |
-          : "${INPUT_SOURCES:=pmmai,indiamart,gmaps}"
+          : "${INPUT_SOURCES:=pmmai,plastivision,indiamart,gmaps}"
           : "${INPUT_MAX_COMPANIES:=150}"
           : "${INPUT_RESOLVE_WEBSITES:=false}"
           args=(--sources "$INPUT_SOURCES" --gmaps-path gmapsdata --max-companies "$INPUT_MAX_COMPANIES" --output-dir output)

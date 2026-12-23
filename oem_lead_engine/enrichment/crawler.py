@@ -1,13 +1,11 @@
 from __future__ import annotations
 
 import asyncio
-import io
 import re
 from datetime import UTC, datetime
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
-from pypdf import PdfReader
 
 from ..catalogue import assess_catalogue_fit
 from ..config import (
@@ -19,6 +17,7 @@ from ..config import (
 from ..fetcher import PoliteFetcher
 from ..models import Company
 from ..scrapers.common import merge_unique
+from ..text_processing import extract_html_text, extract_pdf_text
 from .contacts import extract_contact_data
 
 PAGE_PRIORITY = (
@@ -31,7 +30,12 @@ PAGE_PRIORITY = (
     "machine",
     "series",
     "spec",
+    "specification",
     "technical",
+    "download",
+    "brochure",
+    "catalog",
+    "catalogue",
 )
 SKIP_PATH = re.compile(r"/(?:login|cart|checkout|privacy|terms|blog|news|careers)(?:/|$)", re.I)
 INTERNAL_SUFFIXES = (".pdf", ".jpg", ".jpeg", ".png", ".webp", ".zip")
@@ -57,17 +61,16 @@ def _priority(url: str) -> tuple[int, str]:
     return len(PAGE_PRIORITY), path
 
 
-def _extract_page(soup: BeautifulSoup, base_url: str) -> tuple[str, list[str], list[str]]:
+def _extract_page(
+    html: str,
+    base_url: str,
+) -> tuple[BeautifulSoup, str, list[str], list[str]]:
+    soup = BeautifulSoup(html, "html.parser")
+    text = extract_html_text(html, url=base_url)
     for element in soup(["script", "style", "noscript", "svg"]):
         if element.name == "script" and (element.get("type") or "").lower() == "application/ld+json":
             continue
         element.decompose()
-    text_parts = [
-        s.strip()
-        for s in soup.find_all(string=True)
-        if s.parent and s.parent.name != "script" and s.strip()
-    ]
-    text = " ".join(" ".join(text_parts).split())
     links: list[str] = []
     pdfs: list[str] = []
     for anchor in soup.select("a[href]"):
@@ -82,15 +85,11 @@ def _extract_page(soup: BeautifulSoup, base_url: str) -> tuple[str, list[str], l
             pdfs.append(urlunsplit((parts.scheme, parts.netloc, parts.path, parts.query, "")))
         elif not parts.path.lower().endswith(INTERNAL_SUFFIXES) and not SKIP_PATH.search(parts.path):
             links.append(_normalize_url(target))
-    return text, links, pdfs
+    return soup, text, links, pdfs
 
 
 def _pdf_text(content: bytes) -> str:
-    try:
-        reader = PdfReader(io.BytesIO(content), strict=False)
-        return " ".join((page.extract_text() or "") for page in reader.pages[:2])
-    except Exception:
-        return ""
+    return extract_pdf_text(content)
 
 
 async def crawl_company(
@@ -160,8 +159,7 @@ async def crawl_company(
             continue
         if content_type and "html" not in content_type and "xhtml" not in content_type:
             continue
-        soup = BeautifulSoup(response.text, "html.parser")
-        text, links, pdfs = _extract_page(soup, str(response.url))
+        soup, text, links, pdfs = _extract_page(response.text, str(response.url))
         if not _same_site(start_url, str(response.url)):
             # Never treat a redirect to a directory or unrelated domain as
             # first-party company evidence.
