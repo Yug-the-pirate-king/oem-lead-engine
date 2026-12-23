@@ -92,13 +92,15 @@ jobs:
             done
           fi
           docker run --rm \
+            --shm-size=1g \
+            --memory=5g \
             -v "${{ github.workspace }}/gmapsdata:/gmapsdata" \
             gosom/google-maps-scraper:latest \
             -input /gmapsdata/queries.txt \
             -results /gmapsdata/results.csv \
-            -depth 2 \
-            -c 8 \
-            -exit-on-inactivity 8m
+            -depth 1 \
+            -c 2 \
+            -exit-on-inactivity 4m
       - name: Run pipeline
         env:
           INPUT_SOURCES: ${{ inputs.sources }}
