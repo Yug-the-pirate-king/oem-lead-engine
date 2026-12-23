@@ -4,19 +4,24 @@ on:
   workflow_dispatch:
     inputs:
       sources:
-        description: "Comma-separated sources"
+        description: "Comma-separated sources (pmmai,indiamart,gmaps)"
         required: true
-        default: "pmmai,indiamart"
+        default: "pmmai,indiamart,gmaps"
+        type: string
+      gmaps_keywords:
+        description: "Google Maps search query (used when gmaps is in sources)"
+        required: false
+        default: "injection molding machine manufacturer India"
         type: string
       max_companies:
         description: "Maximum unique candidates to check (0 = check all)"
         required: true
-        default: "0"
+        default: "150"
         type: string
       resolve_websites:
         description: "Search for missing official websites"
         required: true
-        default: true
+        default: false
         type: boolean
   schedule:
     - cron: "0 4 * * 1"
@@ -52,16 +57,32 @@ jobs:
           restore-keys: |
             oem-leads-${{ github.ref_name }}-
             oem-leads-
+      - name: Run Google Maps scraper (optional)
+        if: contains(inputs.sources || 'pmmai,indiamart,gmaps', 'gmaps')
+        continue-on-error: true
+        env:
+          GMAPS_KEYWORDS: ${{ inputs.gmaps_keywords || 'injection molding machine manufacturer India' }}
+        run: |
+          mkdir -p gmapsdata
+          printf '%s\n' "$GMAPS_KEYWORDS" > gmapsdata/queries.txt
+          docker run --rm \
+            -v "${{ github.workspace }}/gmapsdata:/gmapsdata" \
+            ghcr.io/gosom/google-maps-scraper:latest \
+            -input /gmapsdata/queries.txt \
+            -results /gmapsdata/results.csv \
+            -depth 1 \
+            -c 2 \
+            -exit-on-inactivity 3m
       - name: Run pipeline
         env:
           INPUT_SOURCES: ${{ inputs.sources }}
           INPUT_MAX_COMPANIES: ${{ inputs.max_companies }}
           INPUT_RESOLVE_WEBSITES: ${{ inputs.resolve_websites }}
         run: |
-          : "${INPUT_SOURCES:=pmmai,indiamart}"
-          : "${INPUT_MAX_COMPANIES:=0}"
-          : "${INPUT_RESOLVE_WEBSITES:=true}"
-          args=(--sources "$INPUT_SOURCES" --max-companies "$INPUT_MAX_COMPANIES" --output-dir output)
+          : "${INPUT_SOURCES:=pmmai,indiamart,gmaps}"
+          : "${INPUT_MAX_COMPANIES:=150}"
+          : "${INPUT_RESOLVE_WEBSITES:=false}"
+          args=(--sources "$INPUT_SOURCES" --gmaps-path gmapsdata --max-companies "$INPUT_MAX_COMPANIES" --output-dir output)
           if [ "$INPUT_RESOLVE_WEBSITES" = "true" ]; then
             args+=(--resolve-websites)
           fi

@@ -487,6 +487,11 @@
         </div>
 
         <div class="field">
+          <label for="setGmapsKeywords">Google Maps Search Query (GitHub Cloud)</label>
+          <input id="setGmapsKeywords" type="text" value="injection molding machine manufacturer India" />
+        </div>
+
+        <div class="field">
           <label>Pipeline Toggles</label>
           <div class="chip-group">
             <button id="togPhoneOnly" type="button" class="chip" aria-pressed="true">Require Phone in Export</button>
@@ -531,6 +536,7 @@
       max_companies: 150,
       cities: "ahmedabad,vasai,thane,pune,vadodara,faridabad,noida,chennai,coimbatore,bengaluru",
       gmaps_path: "",
+      gmaps_keywords: "injection molding machine manufacturer India",
       require_phone: true,
       resolve_websites: false,
       reviewer: "",
@@ -625,6 +631,7 @@
       $("setMax").value = settings.max_companies;
       $("setCities").value = settings.cities;
       $("setGmapsPath").value = settings.gmaps_path;
+      $("setGmapsKeywords").value = settings.gmaps_keywords || DEFAULT_SETTINGS.gmaps_keywords;
       $("togPhoneOnly").setAttribute("aria-pressed", settings.require_phone ? "true" : "false");
       $("togResolve").setAttribute("aria-pressed", settings.resolve_websites ? "true" : "false");
       $("setReviewer").value = settings.reviewer;
@@ -643,6 +650,7 @@
       settings.max_companies = Math.max(0, parseInt($("setMax").value || "0", 10) || 0);
       settings.cities = $("setCities").value.trim();
       settings.gmaps_path = $("setGmapsPath").value.trim();
+      settings.gmaps_keywords = $("setGmapsKeywords").value.trim() || DEFAULT_SETTINGS.gmaps_keywords;
       settings.require_phone = $("togPhoneOnly").getAttribute("aria-pressed") === "true";
       settings.resolve_websites = $("togResolve").getAttribute("aria-pressed") === "true";
       settings.reviewer = $("setReviewer").value.trim();
@@ -845,7 +853,7 @@
         btn.disabled = false;
         return;
       }
-      const cloudSources = settings.sources.filter(s => s !== "gmaps").join(",") || "pmmai,indiamart";
+      const cloudSources = settings.sources.join(",") || "pmmai,indiamart,gmaps";
       showStatus("Triggering GitHub Actions workflow...");
       try {
         const res = await fetch(`https://api.github.com/repos/${settings.gh_repo}/actions/workflows/run_pipeline.yml/dispatches`, {
@@ -859,6 +867,7 @@
             ref: "main",
             inputs: {
               sources: cloudSources,
+              gmaps_keywords: settings.gmaps_keywords || DEFAULT_SETTINGS.gmaps_keywords,
               max_companies: String(settings.max_companies),
               resolve_websites: Boolean(settings.resolve_websites),
             },
