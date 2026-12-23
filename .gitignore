@@ -2,6 +2,7 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.env
 data/*.sqlite
 output/*
 !output/.gitkeep

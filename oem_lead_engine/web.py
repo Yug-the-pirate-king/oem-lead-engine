@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sqlite3
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -15,6 +18,18 @@ from .storage import COLUMNS, LeadStore
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DOCS_DIR = ROOT_DIR / "docs"
 DEFAULT_DB = ROOT_DIR / "data" / "leads.sqlite"
+
+
+def _load_local_env() -> None:
+    env_file = ROOT_DIR / ".env"
+    if not env_file.is_file():
+        return
+    for line in env_file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, val = line.partition("=")
+        os.environ.setdefault(key.strip(), val.strip().strip('"').strip("'"))
 
 
 def _load_leads(db_path: Path, *, include_no_phone: bool = True) -> list[dict[str, str]]:
@@ -151,10 +166,50 @@ class LeadWebHandler(SimpleHTTPRequestHandler):
                 store.close()
             return
 
+        if path == "/api/trigger-cloud":
+            token = os.getenv("OEM_GITHUB_TOKEN", "").strip()
+            repo = str(body.get("repo") or os.getenv("OEM_GITHUB_REPO") or "Yug-the-pirate-king/oem-lead-engine").strip()
+            if not token:
+                self._send_json(
+                    {"ok": False, "message": "OEM_GITHUB_TOKEN is not set in local .env or environment."},
+                    status=HTTPStatus.BAD_REQUEST,
+                )
+                return
+            payload = json.dumps(
+                {
+                    "ref": "main",
+                    "inputs": {
+                        "sources": str(body.get("sources") or "pmmai,indiamart,gmaps"),
+                        "gmaps_keywords": str(body.get("gmaps_keywords") or "injection molding machine manufacturer India"),
+                        "max_companies": str(body.get("max_companies") if body.get("max_companies") is not None else "150"),
+                        "resolve_websites": bool(body.get("resolve_websites", False)),
+                    },
+                }
+            ).encode("utf-8")
+            req = urllib.request.Request(
+                f"https://api.github.com/repos/{repo}/actions/workflows/run_pipeline.yml/dispatches",
+                data=payload,
+                method="POST",
+                headers={
+                    "Accept": "application/vnd.github+json",
+                    "Authorization": f"Bearer {token}",
+                    "Content-Type": "application/json",
+                },
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=20) as resp:
+                    self._send_json({"ok": 200 <= resp.status < 300, "message": "Cloud workflow triggered on GitHub Actions."})
+            except urllib.error.HTTPError as err:
+                self._send_json({"ok": False, "message": f"GitHub API {err.code}"}, status=HTTPStatus.BAD_GATEWAY)
+            except Exception as err:
+                self._send_json({"ok": False, "message": str(err)}, status=HTTPStatus.BAD_GATEWAY)
+            return
+
         self.send_error(HTTPStatus.NOT_FOUND)
 
 
 def main() -> None:
+    _load_local_env()
     parser = argparse.ArgumentParser(description="Run local OEM Lead Engine mobile/web UI.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)

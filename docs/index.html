@@ -506,18 +506,14 @@
       </div>
 
       <div class="card">
-        <div class="card-title" style="margin-bottom:8px;">GitHub Cloud Runner (for Phone)</div>
-        <div class="field">
-          <label for="ghRepo">GitHub Repository (owner/repo)</label>
-          <input id="ghRepo" type="text" placeholder="Yug-the-pirate-king/oem-lead-engine" />
-        </div>
-        <div class="field">
-          <label for="ghToken">GitHub PAT (workflow scope, stored locally)</label>
-          <input id="ghToken" type="password" placeholder="ghp_..." />
+        <div class="card-title" style="margin-bottom:8px;">GitHub Cloud Actions</div>
+        <div class="meta" style="margin-bottom:10px;">
+          GitHub tokens are kept strictly local (<code>OEM_GITHUB_TOKEN</code> in <code>.env</code>) and never entered in the browser UI.
         </div>
         <div class="row">
           <button id="saveSettingsBtn" class="btn" type="button">Save All Settings</button>
           <button id="resetSettingsBtn" class="btn soft" type="button">Reset Defaults</button>
+          <a class="btn soft" target="_blank" rel="noopener" href="https://github.com/Yug-the-pirate-king/oem-lead-engine/actions">Open GitHub Actions</a>
         </div>
       </div>
     </section>
@@ -540,8 +536,6 @@
       require_phone: true,
       resolve_websites: false,
       reviewer: "",
-      gh_repo: "Yug-the-pirate-king/oem-lead-engine",
-      gh_token: "",
       high_contrast: false,
     };
 
@@ -635,8 +629,6 @@
       $("togPhoneOnly").setAttribute("aria-pressed", settings.require_phone ? "true" : "false");
       $("togResolve").setAttribute("aria-pressed", settings.resolve_websites ? "true" : "false");
       $("setReviewer").value = settings.reviewer;
-      $("ghRepo").value = settings.gh_repo;
-      $("ghToken").value = settings.gh_token;
       $("leadPhoneFilter").value = settings.require_phone ? "phone" : "all";
       const limitLabel = Number(settings.max_companies) === 0 ? "Unlimited" : settings.max_companies;
       $("runSummaryText").textContent = `Sources: ${settings.sources.join(", ")} · Limit: ${limitLabel}`;
@@ -654,8 +646,6 @@
       settings.require_phone = $("togPhoneOnly").getAttribute("aria-pressed") === "true";
       settings.resolve_websites = $("togResolve").getAttribute("aria-pressed") === "true";
       settings.reviewer = $("setReviewer").value.trim();
-      settings.gh_repo = $("ghRepo").value.trim();
-      settings.gh_token = $("ghToken").value.trim();
     }
 
     function renderStats() {
@@ -847,39 +837,9 @@
         return;
       }
 
-      if (!settings.gh_repo || !settings.gh_token) {
-        switchView("settings");
-        showStatus("Enter your GitHub repo and PAT (workflow scope) in Settings first.");
-        btn.disabled = false;
-        return;
-      }
-      const cloudSources = settings.sources.join(",") || "pmmai,indiamart,gmaps";
-      showStatus("Triggering GitHub Actions workflow...");
-      try {
-        const res = await fetch(`https://api.github.com/repos/${settings.gh_repo}/actions/workflows/run_pipeline.yml/dispatches`, {
-          method: "POST",
-          headers: {
-            "Accept": "application/vnd.github+json",
-            "Authorization": `Bearer ${settings.gh_token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            ref: "main",
-            inputs: {
-              sources: cloudSources,
-              gmaps_keywords: settings.gmaps_keywords || DEFAULT_SETTINGS.gmaps_keywords,
-              max_companies: String(settings.max_companies),
-              resolve_websites: Boolean(settings.resolve_websites),
-            },
-          }),
-        });
-        if (!res.ok) throw new Error(`GitHub API ${res.status}`);
-        showStatus("GitHub Actions workflow started! Download the CSV artifact from the Actions tab once complete.");
-      } catch (err) {
-        showStatus("Cloud run failed: " + err.message);
-      } finally {
-        btn.disabled = false;
-      }
+      window.open("https://github.com/Yug-the-pirate-king/oem-lead-engine/actions/workflows/run_pipeline.yml", "_blank", "noopener");
+      showStatus("Opened GitHub Actions — tap 'Run workflow' while signed into GitHub (no token needed in browser).");
+      btn.disabled = false;
     }
 
     async function tryLoadLocalLeads() {
