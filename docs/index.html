@@ -926,7 +926,7 @@
         }
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.message || `HTTP ${res.status}`);
-        showStatus("Action is running on GitHub Actions...", true);
+        startRunTimer(new Date().toISOString());
         pollCloudStatus();
       } catch (err) {
         showStatus("Cloud trigger failed: " + err.message);
@@ -936,6 +936,40 @@
     }
 
     let statusPollTimer = null;
+    let runTickTimer = null;
+    let activeRunStartMs = 0;
+
+    function formatDuration(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+    }
+
+    function stopRunTimer() {
+      if (runTickTimer) {
+        clearInterval(runTickTimer);
+        runTickTimer = null;
+      }
+    }
+
+    function startRunTimer(startedAtIso) {
+      const parsed = startedAtIso ? Date.parse(startedAtIso) : NaN;
+      activeRunStartMs = Number.isFinite(parsed) ? parsed : Date.now();
+      const estTotalSec = settings.sources.includes("gmaps") ? 13 * 60 : 3 * 60;
+      stopRunTimer();
+      const renderTick = () => {
+        const elapsedSec = (Date.now() - activeRunStartMs) / 1000;
+        const remSec = estTotalSec - elapsedSec;
+        const remLabel = remSec > 0
+          ? `Est. remaining: ~${formatDuration(remSec)}`
+          : "Wrapping up & publishing leads...";
+        showStatus(`Action running · Elapsed: ${formatDuration(elapsedSec)} · ${remLabel}`, true);
+      };
+      renderTick();
+      runTickTimer = setInterval(renderTick, 1000);
+    }
+
     async function pollCloudStatus() {
       if (statusPollTimer) clearTimeout(statusPollTimer);
       const token = localStorage.getItem("ole_auth_token") || "";
@@ -947,9 +981,10 @@
         if (!res.ok) return;
         const data = await res.json();
         if (data.status === "in_progress" || data.status === "queued") {
-          showStatus("Action is still running on GitHub Actions...", true);
+          startRunTimer(data.run_started_at);
           statusPollTimer = setTimeout(pollCloudStatus, 15000);
         } else if (data.status === "completed") {
+          stopRunTimer();
           showStatus(`Run completed (${data.conclusion || "done"}). Syncing leads...`, false);
           await loadSharedCloudLeads();
         }

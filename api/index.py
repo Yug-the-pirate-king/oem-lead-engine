@@ -143,6 +143,7 @@ class handler(BaseHTTPRequestHandler):
                         "ok": True,
                         "status": str(latest.get("status") or ""),
                         "conclusion": str(latest.get("conclusion") or ""),
+                        "run_started_at": str(latest.get("run_started_at") or latest.get("created_at") or ""),
                     },
                 )
             except Exception as err:
