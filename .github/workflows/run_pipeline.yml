@@ -69,22 +69,27 @@ jobs:
           else
             cat <<'EOF' > gmapsdata/queries.txt
           injection molding machine manufacturer India
-          plastic injection moulding machine manufacturer Ahmedabad
-          injection molding machine manufacturer Mumbai
-          injection molding machine manufacturer Pune
-          injection molding machine manufacturer Rajkot
-          injection molding machine manufacturer Vadodara
-          injection molding machine manufacturer Chennai
-          injection molding machine manufacturer Coimbatore
-          injection molding machine manufacturer Bengaluru
-          injection molding machine manufacturer Delhi NCR
-          injection molding machine manufacturer Faridabad
-          injection molding machine manufacturer Noida
-          injection molding machine manufacturer Surat
-          injection molding machine manufacturer Kolkata
-          injection molding machine manufacturer Hyderabad
           vertical injection molding machine manufacturer India
+          plastic injection moulding machine manufacturer India
           EOF
+            for city in \
+              Ahmedabad Surat Vadodara Rajkot Vapi Ankleshwar Bharuch Jamnagar Bhavnagar Gandhinagar \
+              Mehsana Morbi Navsari Valsad Halol Sanand Kalol Anand Nadiad Junagadh \
+              Mumbai Pune Thane Vasai Navi-Mumbai Nashik Aurangabad Nagpur Kolhapur Solapur \
+              Satara Sangli Ahmednagar Jalgaon Amravati Bhiwandi Palghar Boisar Chakan Talegaon \
+              Delhi New-Delhi Noida Greater-Noida Ghaziabad Faridabad Gurugram Manesar Sonipat Panipat \
+              Bahadurgarh Rohtak Ambala Karnal Yamunanagar Kundli Bhiwadi Neemrana Alwar Jaipur \
+              Jodhpur Udaipur Kota Ajmer Bhilwara Bikaner Sri-Ganganagar Lucknow Kanpur Agra \
+              Meerut Varanasi Prayagraj Moradabad Aligarh Bareilly Gorakhpur Saharanpur Muzaffarnagar \
+              Chennai Coimbatore Hosur Madurai Tiruchirappalli Salem Erode Tiruppur Vellore Ambattur \
+              Bengaluru Mysuru Hubballi Belagavi Mangaluru Peenya Tumakuru Shivamogga Davanagere Ballari \
+              Hyderabad Secunderabad Visakhapatnam Vijayawada Tirupati Guntur Nellore Warangal Karimnagar \
+              Kochi Thiruvananthapuram Kozhikode Thrissur Palakkad Kollam Indore Bhopal Jabalpur Gwalior \
+              Ujjain Dewas Pithampur Raipur Bhilai Bilaspur Korba Kolkata Howrah Durgapur Siliguri \
+              Asansol Bhubaneswar Cuttack Rourkela Jamshedpur Ranchi Dhanbad Patna Muzaffarpur Guwahati \
+              Chandigarh Ludhiana Jalandhar Amritsar Mohali Patiala Baddi Haridwar Rudrapur Dehradun Goa; do
+              echo "injection molding machine manufacturer ${city//-/ }" >> gmapsdata/queries.txt
+            done
           fi
           docker run --rm \
             -v "${{ github.workspace }}/gmapsdata:/gmapsdata" \
@@ -92,8 +97,8 @@ jobs:
             -input /gmapsdata/queries.txt \
             -results /gmapsdata/results.csv \
             -depth 2 \
-            -c 4 \
-            -exit-on-inactivity 5m
+            -c 8 \
+            -exit-on-inactivity 8m
       - name: Run pipeline
         env:
           INPUT_SOURCES: ${{ inputs.sources }}
