@@ -27,7 +27,7 @@ on:
     - cron: "0 4 * * 1"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: oem-lead-pipeline-${{ github.ref }}
@@ -67,7 +67,7 @@ jobs:
           printf '%s\n' "$GMAPS_KEYWORDS" > gmapsdata/queries.txt
           docker run --rm \
             -v "${{ github.workspace }}/gmapsdata:/gmapsdata" \
-            ghcr.io/gosom/google-maps-scraper:latest \
+            gosom/google-maps-scraper:latest \
             -input /gmapsdata/queries.txt \
             -results /gmapsdata/results.csv \
             -depth 1 \
@@ -93,6 +93,18 @@ jobs:
         with:
           path: data/leads.sqlite
           key: oem-leads-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Publish shared leads for web portal
+        if: always() && hashFiles('output/all_candidates.csv') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view latest-leads >/dev/null 2>&1; then
+            gh release upload latest-leads output/all_candidates.csv --clobber
+          else
+            gh release create latest-leads output/all_candidates.csv \
+              --title "Latest Shared Leads" \
+              --notes "Auto-updated by OEM Lead Engine workflow"
+          fi
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4

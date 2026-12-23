@@ -331,15 +331,37 @@
   </style>
 </head>
 <body>
-  <div class="app">
+  <div id="loginGate" class="app" style="max-width:420px; padding-top:32px; display:none;">
+    <div class="hero-card" style="margin-bottom:16px;">
+      <div style="font-weight:700; font-size:0.85rem; opacity:0.8;">Shared Team Portal</div>
+      <h1 class="brand-title" style="margin-top:4px;">OEM Lead Studio</h1>
+      <div class="brand-sub">Sign in to view shared leads and run the pipeline.</div>
+    </div>
+    <form id="loginForm" class="card">
+      <div class="field">
+        <label for="loginUser">Username</label>
+        <input id="loginUser" type="text" value="admin" autocomplete="username" required />
+      </div>
+      <div class="field">
+        <label for="loginPass">Password</label>
+        <input id="loginPass" type="password" placeholder="Enter password" autocomplete="current-password" required />
+      </div>
+      <div id="loginErr" class="meta" style="color:#dc2626; display:none;"></div>
+      <button class="btn" type="submit" style="width:100%;">Sign In</button>
+    </form>
+  </div>
+
+  <div id="mainApp" class="app" style="display:none;">
     <header class="topbar">
       <div>
         <h1 class="brand-title">OEM Lead Studio</h1>
         <div class="brand-sub" id="modeBadge">Checking environment...</div>
       </div>
       <div class="icon-row">
+        <button id="syncBtn" class="circle-btn" type="button" aria-label="Sync shared leads">Sync</button>
         <button id="contrastBtn" class="circle-btn" type="button" aria-label="Toggle high contrast theme">Contrast</button>
-        <label class="circle-btn" for="csvFile" tabindex="0" role="button" aria-label="Open CSV file">Open CSV</label>
+        <label class="circle-btn" for="csvFile" tabindex="0" role="button" aria-label="Open CSV file">CSV</label>
+        <button id="logoutBtn" class="circle-btn" type="button" aria-label="Sign out">Logout</button>
         <input id="csvFile" type="file" accept=".csv" />
       </div>
     </header>
@@ -844,7 +866,10 @@
       try {
         const res = await fetch("/api/trigger-cloud", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + (localStorage.getItem("ole_auth_token") || ""),
+          },
           body: JSON.stringify({
             sources: settings.sources.join(",") || "pmmai,plastivision,indiamart,gmaps",
             gmaps_keywords: settings.gmaps_keywords || DEFAULT_SETTINGS.gmaps_keywords,
@@ -852,14 +877,18 @@
             resolve_websites: Boolean(settings.resolve_websites),
           }),
         });
+        if (res.status === 401) {
+          logout();
+          return;
+        }
         if (res.status === 404 || res.status === 405) {
-          showStatus("Static host has no backend. Deploy this repo on Vercel with OEM_GITHUB_TOKEN for 1-tap cloud runs, or run via GitHub Actions tab.");
+          showStatus("Static host has no backend. Deploy this repo on Vercel with OEM_GITHUB_TOKEN for 1-tap cloud runs.");
           btn.disabled = false;
           return;
         }
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.message || `HTTP ${res.status}`);
-        showStatus(data.message || "Workflow started on GitHub Actions!");
+        showStatus(data.message || "Workflow started! Tap Sync in ~2 minutes to load the updated shared leads.");
       } catch (err) {
         showStatus("Cloud trigger failed: " + err.message);
       } finally {
@@ -867,23 +896,99 @@
       }
     }
 
-    async function tryLoadLocalLeads() {
+    async function loadSharedCloudLeads() {
+      const token = localStorage.getItem("ole_auth_token") || "";
+      if (!token) return;
       try {
-        const health = await fetch("/api/health");
-        if (!health.ok) throw new Error("not local");
-        isLocalMode = true;
-        $("modeBadge").textContent = "Local Server Connected";
-        const res = await fetch("/api/leads");
+        const res = await fetch("/api/cloud-leads", {
+          headers: { "Authorization": "Bearer " + token },
+        });
+        if (res.status === 401) {
+          logout();
+          return;
+        }
+        if (!res.ok) return;
         const data = await res.json();
-        allLeads = Array.isArray(data.leads) ? data.leads : [];
-      } catch {
-        isLocalMode = false;
-        $("modeBadge").textContent = "Cloud / Offline CSV Mode";
-      }
+        if (Array.isArray(data.leads) && data.leads.length) {
+          allLeads = data.leads;
+          $("modeBadge").textContent = data.updated_at && data.updated_at !== "local"
+            ? `Shared Cloud Leads · Updated ${data.updated_at.slice(0, 10)}`
+            : "Shared Portal Connected";
+          showStatus(`Synced ${allLeads.length} shared leads.`);
+        }
+      } catch {}
       renderStats();
       renderLeads();
       renderAudit();
     }
+
+    async function tryLoadLocalLeads() {
+      try {
+        const health = await fetch("/api/health");
+        if (!health.ok) throw new Error("not local");
+        const data = await health.json();
+        isLocalMode = data.mode === "local";
+        if (isLocalMode) {
+          $("modeBadge").textContent = "Local Server Connected";
+          const res = await fetch("/api/leads");
+          const leadData = await res.json();
+          allLeads = Array.isArray(leadData.leads) ? leadData.leads : [];
+          renderStats();
+          renderLeads();
+          renderAudit();
+          return;
+        }
+      } catch {
+        isLocalMode = false;
+      }
+      $("modeBadge").textContent = "Shared Cloud Portal";
+      await loadSharedCloudLeads();
+    }
+
+    function showPortal() {
+      const token = localStorage.getItem("ole_auth_token");
+      $("loginGate").style.display = token ? "none" : "block";
+      $("mainApp").style.display = token ? "block" : "none";
+      document.querySelector(".bottom-nav").style.display = token ? "flex" : "none";
+      if (token) tryLoadLocalLeads();
+    }
+
+    function logout() {
+      localStorage.removeItem("ole_auth_token");
+      showPortal();
+    }
+
+    $("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("loginErr").style.display = "none";
+      const username = $("loginUser").value.trim();
+      const password = $("loginPass").value;
+      try {
+        const res = await fetch("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password }),
+        });
+        if (res.status === 404 || res.status === 405) {
+          if (username === "admin" && password === "admin") {
+            localStorage.setItem("ole_auth_token", "static-session");
+            showPortal();
+            return;
+          }
+          throw new Error("Invalid username or password");
+        }
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.message || "Invalid credentials");
+        localStorage.setItem("ole_auth_token", data.token);
+        showPortal();
+      } catch (err) {
+        $("loginErr").textContent = err.message;
+        $("loginErr").style.display = "block";
+      }
+    });
+
+    $("logoutBtn").addEventListener("click", logout);
+    $("syncBtn").addEventListener("click", loadSharedCloudLeads);
 
     document.querySelectorAll("[data-nav]").forEach(el => {
       el.addEventListener("click", () => switchView(el.dataset.nav));
@@ -925,7 +1030,7 @@
     $("exportBtn").addEventListener("click", exportFilteredCSV);
 
     applySettingsToUI();
-    tryLoadLocalLeads();
+    showPortal();
   </script>
 </body>
 </html>

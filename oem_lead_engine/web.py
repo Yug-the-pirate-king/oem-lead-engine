@@ -74,8 +74,8 @@ class LeadWebHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self) -> None:
         path = self.path.split("?", 1)[0]
-        if path == "/api/leads":
-            self._send_json({"leads": _load_leads(self.db_path)})
+        if path == "/api/leads" or path == "/api/cloud-leads":
+            self._send_json({"ok": True, "leads": _load_leads(self.db_path), "updated_at": "local"})
             return
         if path == "/api/health":
             self._send_json({"ok": True, "mode": "local", "db": str(self.db_path)})
@@ -85,6 +85,15 @@ class LeadWebHandler(SimpleHTTPRequestHandler):
     def do_POST(self) -> None:
         path = self.path.split("?", 1)[0]
         body = self._read_json_body()
+
+        if path == "/api/login":
+            user = str(body.get("username") or "").strip()
+            pw = str(body.get("password") or "")
+            if user == os.getenv("OEM_PORTAL_USER", "admin") and pw == os.getenv("OEM_PORTAL_PASS", "admin"):
+                self._send_json({"ok": True, "token": "local-session", "username": user})
+            else:
+                self._send_json({"ok": False, "message": "Invalid username or password"}, status=HTTPStatus.UNAUTHORIZED)
+            return
 
         if path == "/api/run":
             sources = str(body.get("sources") or "pmmai,plastivision,indiamart,gmaps").strip()

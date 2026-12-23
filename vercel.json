@@ -2,6 +2,8 @@
   "version": 2,
   "outputDirectory": "docs",
   "rewrites": [
-    { "source": "/api/trigger-cloud", "destination": "/api/index" }
+    { "source": "/api/trigger-cloud", "destination": "/api/index" },
+    { "source": "/api/cloud-leads", "destination": "/api/index" },
+    { "source": "/api/login", "destination": "/api/index" }
   ]
 }

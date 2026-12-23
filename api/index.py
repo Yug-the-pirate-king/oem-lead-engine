@@ -1,7 +1,12 @@
 from __future__ import annotations
 
+import csv
+import hashlib
+import hmac
+import io
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler
@@ -10,12 +15,119 @@ from pathlib import Path
 _DOCS_INDEX = Path(__file__).resolve().parent.parent / "docs" / "index.html"
 
 
+def _portal_secret() -> bytes:
+    secret = os.getenv("OEM_PORTAL_SECRET") or os.getenv("OEM_GITHUB_TOKEN") or "oem-lead-engine-local-secret"
+    return secret.encode("utf-8")
+
+
+def _make_token(username: str) -> str:
+    exp = int(time.time()) + 30 * 24 * 3600
+    payload = f"{username}:{exp}"
+    sig = hmac.new(_portal_secret(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{payload}:{sig}"
+
+
+def _verify_token(token: str) -> bool:
+    parts = (token or "").split(":")
+    if len(parts) != 3:
+        return False
+    username, exp_str, sig = parts
+    try:
+        if int(exp_str) < int(time.time()):
+            return False
+    except ValueError:
+        return False
+    expected = hmac.new(_portal_secret(), f"{username}:{exp_str}".encode("utf-8"), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(sig, expected)
+
+
+def _clean_excel_phone(val: str) -> str:
+    s = (val or "").strip()
+    if s.startswith('="') and s.endswith('"'):
+        return s[2:-1]
+    return s
+
+
+def _fetch_shared_leads(repo: str, token: str) -> tuple[list[dict[str, str]], str]:
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "OEMLeadEngine-Portal/1.0",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    rel_req = urllib.request.Request(
+        f"https://api.github.com/repos/{repo}/releases/tags/latest-leads",
+        headers=headers,
+    )
+    with urllib.request.urlopen(rel_req, timeout=15) as resp:
+        release = json.loads(resp.read().decode("utf-8"))
+
+    assets = release.get("assets") or []
+    csv_asset = next((a for a in assets if a.get("name") == "all_candidates.csv"), None)
+    if not csv_asset:
+        return [], ""
+
+    asset_headers = {
+        "Accept": "application/octet-stream",
+        "User-Agent": "OEMLeadEngine-Portal/1.0",
+    }
+    if token:
+        asset_headers["Authorization"] = f"Bearer {token}"
+    asset_req = urllib.request.Request(csv_asset["url"], headers=asset_headers)
+    with urllib.request.urlopen(asset_req, timeout=20) as resp:
+        raw_csv = resp.read().decode("utf-8-sig", errors="replace")
+
+    reader = csv.DictReader(io.StringIO(raw_csv))
+    leads: list[dict[str, str]] = []
+    for row in reader:
+        item = {k: str(v or "") for k, v in row.items() if k}
+        item["phones"] = _clean_excel_phone(item.get("phones", ""))
+        item["whatsapp"] = _clean_excel_phone(item.get("whatsapp", ""))
+        leads.append(item)
+    return leads, str(csv_asset.get("updated_at") or release.get("published_at") or "")
+
+
 class handler(BaseHTTPRequestHandler):
+    def _read_json(self) -> dict[str, object]:
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0:
+            return {}
+        try:
+            data = json.loads(self.rfile.read(length).decode("utf-8"))
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+
+    def _is_authorized(self) -> bool:
+        auth = self.headers.get("Authorization") or ""
+        if not auth.startswith("Bearer "):
+            return False
+        return _verify_token(auth[7:].strip())
+
     def do_GET(self) -> None:
         path = self.path.split("?", 1)[0]
         if path in {"/api/trigger-cloud", "/api/index", "/api/health"}:
             self._reply(200, {"ok": True, "service": "oem-lead-engine-cloud-trigger"})
             return
+
+        if path == "/api/cloud-leads":
+            if not self._is_authorized():
+                self._reply(401, {"ok": False, "message": "Unauthorized"})
+                return
+            repo = os.getenv("OEM_GITHUB_REPO", "Yug-the-pirate-king/oem-lead-engine").strip()
+            token = os.getenv("OEM_GITHUB_TOKEN", "").strip()
+            try:
+                leads, updated_at = _fetch_shared_leads(repo, token)
+                self._reply(200, {"ok": True, "leads": leads, "updated_at": updated_at})
+            except urllib.error.HTTPError as err:
+                if err.code == 404:
+                    self._reply(200, {"ok": True, "leads": [], "updated_at": ""})
+                else:
+                    self._reply(502, {"ok": False, "message": f"GitHub API error {err.code}"})
+            except Exception as err:
+                self._reply(502, {"ok": False, "message": str(err)})
+            return
+
         if _DOCS_INDEX.is_file():
             html = _DOCS_INDEX.read_bytes()
             self.send_response(200)
@@ -27,27 +139,35 @@ class handler(BaseHTTPRequestHandler):
         self._reply(200, {"ok": True, "service": "oem-lead-engine-cloud-trigger"})
 
     def do_POST(self) -> None:
+        path = self.path.split("?", 1)[0]
+        body = self._read_json()
+
+        if path == "/api/login":
+            expected_user = os.getenv("OEM_PORTAL_USER", "admin")
+            expected_pass = os.getenv("OEM_PORTAL_PASS", "admin")
+            username = str(body.get("username") or "").strip()
+            password = str(body.get("password") or "")
+            if hmac.compare_digest(username, expected_user) and hmac.compare_digest(password, expected_pass):
+                self._reply(200, {"ok": True, "token": _make_token(username), "username": username})
+            else:
+                self._reply(401, {"ok": False, "message": "Invalid username or password"})
+            return
+
+        if not self._is_authorized():
+            self._reply(401, {"ok": False, "message": "Please sign in first."})
+            return
+
         token = os.getenv("OEM_GITHUB_TOKEN", "").strip()
         repo = os.getenv("OEM_GITHUB_REPO", "Yug-the-pirate-king/oem-lead-engine").strip()
         if not token:
             self._reply(500, {"ok": False, "message": "OEM_GITHUB_TOKEN is not configured on the server."})
             return
 
-        length = int(self.headers.get("Content-Length") or 0)
-        body: dict[str, object] = {}
-        if length > 0:
-            try:
-                parsed = json.loads(self.rfile.read(length).decode("utf-8"))
-                if isinstance(parsed, dict):
-                    body = parsed
-            except Exception:
-                body = {}
-
         payload = json.dumps(
             {
                 "ref": "main",
                 "inputs": {
-                    "sources": str(body.get("sources") or "pmmai,plastivision,indiamart,gmaps"),
+                    "sources": str(body.get("sources") or "pmmai,indiamart,gmaps"),
                     "gmaps_keywords": str(
                         body.get("gmaps_keywords") or "injection molding machine manufacturer India"
                     ),
