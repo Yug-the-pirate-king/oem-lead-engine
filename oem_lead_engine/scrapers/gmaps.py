@@ -18,6 +18,11 @@ _NON_OEM_CATEGORY_RE = re.compile(
     r"molding supplier|moulding supplier|plastic fabrication company)\b",
     re.IGNORECASE,
 )
+_OEM_CATEGORY_RE = re.compile(
+    r"\b(?:manufacturer|industrial equipment supplier|machinery|machine shop|"
+    r"hydraulic equipment supplier|plastic products supplier|exporter)\b",
+    re.IGNORECASE,
+)
 _TITLE_SPLIT_RE = re.compile(r"\s+[|\u2013\u2014-]\s+")
 
 
@@ -132,7 +137,14 @@ def parse_gmaps_csv(
             combined = " ".join(filter(None, [raw_title, category, descriptions, about]))
 
             if not is_known:
-                if not is_machine_oem_candidate(combined):
+                has_oem_text = is_machine_oem_candidate(combined)
+                has_oem_cat = bool(_OEM_CATEGORY_RE.search(category)) and not bool(
+                    _NON_OEM_CATEGORY_RE.search(category)
+                )
+                has_machinery_hint = bool(
+                    re.search(r"\b(?:machinery|machines?|engitech|plast|hydraulics?|automation|mech)\b", combined, re.I)
+                )
+                if not has_oem_text and not (has_oem_cat and has_machinery_hint):
                     continue
                 if _NON_OEM_CATEGORY_RE.search(category) and not is_machine_oem_candidate(
                     f"{raw_title} {descriptions}"

@@ -150,6 +150,39 @@ class handler(BaseHTTPRequestHandler):
                 self._reply(502, {"ok": False, "message": str(err)})
             return
 
+        if action == "cloud-status" or path == "/api/cloud-status":
+            if not self._is_authorized():
+                self._reply(401, {"ok": False, "message": "Unauthorized"})
+                return
+            repo = os.getenv("OEM_GITHUB_REPO", "Yug-the-pirate-king/oem-lead-engine").strip()
+            token = os.getenv("OEM_GITHUB_TOKEN", "").strip()
+            headers = {
+                "Accept": "application/vnd.github+json",
+                "User-Agent": "OEMLeadEngine-Portal/1.0",
+            }
+            if token:
+                headers["Authorization"] = f"Bearer {token}"
+            try:
+                req = urllib.request.Request(
+                    f"https://api.github.com/repos/{repo}/actions/workflows/run_pipeline.yml/runs?per_page=1",
+                    headers=headers,
+                )
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                runs = data.get("workflow_runs") or []
+                latest = runs[0] if runs else {}
+                self._reply(
+                    200,
+                    {
+                        "ok": True,
+                        "status": str(latest.get("status") or ""),
+                        "conclusion": str(latest.get("conclusion") or ""),
+                    },
+                )
+            except Exception as err:
+                self._reply(502, {"ok": False, "message": str(err)})
+            return
+
         if action == "cloud-leads" or path == "/api/cloud-leads":
             if not self._is_authorized():
                 self._reply(401, {"ok": False, "message": "Unauthorized"})

@@ -55,6 +55,23 @@ def test_contact_extracts_mailto_phone_and_whatsapp() -> None:
     assert "+919876543210" in contacts["whatsapp"]
 
 
+def test_contact_extracts_target_person_and_verified_phones() -> None:
+    soup = BeautifulSoup(
+        '<a href="tel:+91 98250 11223">Call</a>'
+        '<script type="application/ld+json">{"founder": {"name": "Rajesh Patel", "jobTitle": "Managing Director"}}</script>',
+        "html.parser",
+    )
+    contacts = extract_contact_data(
+        soup,
+        "Contact Person: Mr. Suresh Mehta. Fake: +91 9999999999. Office: 022-28901234.",
+    )
+    assert "+919825011223" in contacts["verified_phones"]
+    assert "+919999999999" not in contacts["phones"]
+    assert contacts["phones"][0] == "+919825011223"
+    assert any("Rajesh Patel" in p for p in contacts["contact_persons"])
+    assert any("Suresh Mehta" in p for p in contacts["contact_persons"])
+
+
 def test_indiamart_card_parser_keeps_machine_listing() -> None:
     html = """
     <div class="ncui-card">

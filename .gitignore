@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 .env
 data/*.sqlite
+data/*.json
 output/*
 !output/.gitkeep
 

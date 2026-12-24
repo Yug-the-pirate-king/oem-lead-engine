@@ -296,6 +296,34 @@
       word-break: break-word;
       line-height: 1.5;
     }
+    .phone-layer {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .phone-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .phone-num {
+      font-weight: 700;
+      font-size: 0.88rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .phone-actions { display: flex; gap: 6px; }
+    .btn.mini {
+      min-height: 34px;
+      padding: 5px 12px;
+      font-size: 0.8rem;
+    }
     .status-banner {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -564,6 +592,16 @@
           <label for="setReviewer">Audit Reviewer Name</label>
           <input id="setReviewer" type="text" placeholder="Your Name (required for Approve/Reject)" />
         </div>
+
+        <div class="field">
+          <label for="setWaTemplate">1-Tap WhatsApp Message Template</label>
+          <textarea id="setWaTemplate" rows="3" placeholder="Use {company_name}, {contact_person}, {city}, {product}"></textarea>
+        </div>
+
+        <div class="field">
+          <label for="setEmailSubject">1-Tap Email Subject Template</label>
+          <input id="setEmailSubject" type="text" placeholder="Use {company_name}, {city}, {product}" />
+        </div>
       </div>
 
       <div class="card">
@@ -597,6 +635,8 @@
       require_phone: true,
       resolve_websites: false,
       reviewer: "",
+      wa_template: "Hello {contact_person}, we saw {company_name}'s {product} and supply centralized oil & grease lubrication systems for injection moulding machines. Can we share our 1-page catalogue?",
+      email_subject: "Centralized Lubrication Systems for {company_name}",
       high_contrast: false,
     };
 
@@ -691,6 +731,8 @@
       $("togPhoneOnly").setAttribute("aria-pressed", settings.require_phone ? "true" : "false");
       $("togResolve").setAttribute("aria-pressed", settings.resolve_websites ? "true" : "false");
       $("setReviewer").value = settings.reviewer;
+      $("setWaTemplate").value = settings.wa_template || DEFAULT_SETTINGS.wa_template;
+      $("setEmailSubject").value = settings.email_subject || DEFAULT_SETTINGS.email_subject;
       $("leadPhoneFilter").value = settings.require_phone ? "phone" : "all";
       const limitLabel = Number(settings.max_companies) === 0 ? "Unlimited" : settings.max_companies;
       $("runSummaryText").textContent = `Sources: ${settings.sources.join(", ")} · Limit: ${limitLabel}`;
@@ -708,6 +750,8 @@
       settings.require_phone = $("togPhoneOnly").getAttribute("aria-pressed") === "true";
       settings.resolve_websites = $("togResolve").getAttribute("aria-pressed") === "true";
       settings.reviewer = $("setReviewer").value.trim();
+      settings.wa_template = $("setWaTemplate").value.trim() || DEFAULT_SETTINGS.wa_template;
+      settings.email_subject = $("setEmailSubject").value.trim() || DEFAULT_SETTINGS.email_subject;
     }
 
     function renderStats() {
@@ -726,6 +770,59 @@
       $("stApproved").textContent = approved;
     }
 
+    function buildOutreachText(template, l) {
+      const person = (l.contact_person || "").split(";")[0].split("(")[0].trim() || "Team";
+      const product = (l.product || "injection moulding machines").trim();
+      const city = (l.city || "India").trim();
+      return String(template || "")
+        .replace(/\{company_name\}/g, l.company_name || "your company")
+        .replace(/\{contact_person\}/g, person)
+        .replace(/\{city\}/g, city)
+        .replace(/\{product\}/g, product);
+    }
+
+    function renderPhoneLayer(l) {
+      const rawPhones = (l.phones || "").split(";").map(s => s.trim()).filter(Boolean);
+      const rawWa = (l.whatsapp || "").split(";").map(s => s.trim()).filter(Boolean);
+      const allNums = Array.from(new Set([...rawPhones, ...rawWa]));
+      if (!allNums.length) return "";
+      const waMsg = encodeURIComponent(buildOutreachText(settings.wa_template || DEFAULT_SETTINGS.wa_template, l));
+      if (allNums.length === 1) {
+        const num = allNums[0];
+        const waDigits = num.replace(/\D/g, "");
+        const isMobile = waDigits.length === 12 && waDigits.startsWith("91") && "6789".includes(waDigits[2]);
+        return `
+          <div class="phone-layer">
+            <div class="phone-row">
+              <span class="phone-num">${escapeHtml(num)}</span>
+              <div class="phone-actions">
+                <a class="btn mini" href="tel:${encodeURIComponent(num)}">Call</a>
+                ${isMobile ? `<a class="btn mini approve" target="_blank" rel="noopener" href="https://wa.me/${waDigits}?text=${waMsg}">WhatsApp</a>` : ""}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div class="phone-layer">
+          <div style="font-size:0.76rem; font-weight:700; color:var(--muted);">${allNums.length} Numbers — Tap any to call or WhatsApp:</div>
+          ${allNums.map((num, idx) => {
+            const waDigits = num.replace(/\D/g, "");
+            const isMobile = waDigits.length === 12 && waDigits.startsWith("91") && "6789".includes(waDigits[2]);
+            return `
+              <div class="phone-row">
+                <span class="phone-num">${idx + 1}. ${escapeHtml(num)}</span>
+                <div class="phone-actions">
+                  <a class="btn mini" href="tel:${encodeURIComponent(num)}">Call</a>
+                  ${isMobile ? `<a class="btn mini approve" target="_blank" rel="noopener" href="https://wa.me/${waDigits}?text=${waMsg}">WA</a>` : ""}
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
     function renderLeads() {
       const q = $("searchBox").value.trim().toLowerCase();
       const phoneOnly = $("leadPhoneFilter").value === "phone";
@@ -734,14 +831,14 @@
         if (phoneOnly && !l.phones && !l.whatsapp) return false;
         if (srcFilter && !(l.source || "").toLowerCase().includes(srcFilter)) return false;
         if (!q) return true;
-        return [l.company_name, l.city, l.product, l.phones, l.emails, l.source]
+        return [l.company_name, l.city, l.product, l.contact_person, l.phones, l.emails, l.source]
           .some(v => (v || "").toLowerCase().includes(q));
       });
 
       $("leadList").innerHTML = filtered.slice(0, 200).map(l => {
-        const firstPhone = (l.phones || "").split(";")[0].trim();
-        const firstWa = (l.whatsapp || firstPhone || "").split(";")[0].trim().replace(/\D/g, "");
         const firstEmail = (l.emails || "").split(";")[0].trim();
+        const emailSubj = encodeURIComponent(buildOutreachText(settings.email_subject || DEFAULT_SETTINGS.email_subject, l));
+        const emailBody = encodeURIComponent(buildOutreachText(settings.wa_template || DEFAULT_SETTINGS.wa_template, l));
         return `
           <article class="card">
             <div class="card-head">
@@ -750,13 +847,12 @@
             </div>
             <div class="meta">
               ${escapeHtml(l.product || l.source || "")}
-              ${l.phones ? `<br/>Phone: <strong>${escapeHtml(l.phones)}</strong>` : ""}
+              ${l.contact_person ? `<br/>Contact: <strong>${escapeHtml(l.contact_person)}</strong>` : ""}
               ${l.emails ? `<br/>Email: ${escapeHtml(l.emails)}` : ""}
             </div>
+            ${renderPhoneLayer(l)}
             <div class="row">
-              ${firstPhone ? `<a class="btn" href="tel:${encodeURIComponent(firstPhone)}">Call</a>` : ""}
-              ${firstWa ? `<a class="btn approve" target="_blank" rel="noopener" href="https://wa.me/${firstWa}">WhatsApp</a>` : ""}
-              ${firstEmail ? `<a class="btn soft" href="mailto:${encodeURIComponent(firstEmail)}">Email</a>` : ""}
+              ${firstEmail ? `<a class="btn soft" href="mailto:${encodeURIComponent(firstEmail)}?subject=${emailSubj}&body=${emailBody}">Email</a>` : ""}
               ${l.website ? `<a class="btn soft" target="_blank" rel="noopener" href="${escapeHtml(l.website)}">Website</a>` : ""}
             </div>
           </article>
@@ -784,9 +880,10 @@
             </div>
             <div class="meta">
               Status: <strong>${escapeHtml(l.qualification_status || "unverified")}</strong> · Source: ${escapeHtml(l.source || "-")}${l.source_tier ? ` (${escapeHtml(l.source_tier)})` : ""}
-              ${l.phones ? `<br/>Phone: ${escapeHtml(l.phones)}` : ""}
+              ${l.contact_person ? `<br/>Contact: <strong>${escapeHtml(l.contact_person)}</strong>` : ""}
               ${l.website ? `<br/>Website: <a href="${escapeHtml(l.website)}" target="_blank" rel="noopener">${escapeHtml(l.website)}</a>` : ""}
             </div>
+            ${renderPhoneLayer(l)}
             <div class="evidence-box">
               <strong>OEM Evidence:</strong> ${escapeHtml(l.oem_evidence || "None")}<br/>
               <strong>Fit Evidence:</strong> ${escapeHtml(l.fit_evidence || "None")}<br/>

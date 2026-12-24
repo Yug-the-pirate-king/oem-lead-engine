@@ -108,6 +108,13 @@ def parse_indiamart_page(html: str, url: str, city: str) -> list[Company]:
     return results
 
 
+_PAN_INDIA_SLUGS = (
+    "injection-molding-machines.html?biz=10",
+    "plastic-injection-moulding-machine.html?biz=10",
+    "vertical-injection-moulding-machine.html?biz=10",
+)
+
+
 async def discover_indiamart(
     fetcher: PoliteFetcher,
     cities: tuple[str, ...] | list[str],
@@ -117,14 +124,19 @@ async def discover_indiamart(
         slug = city.strip().lower()
         if slug in {"india", "pan-india", "all"}:
             slug = "impcat"
-        url = INDIAMART_URL_TEMPLATE.format(city=slug)
-        if fetcher.is_rate_limited(url):
-            break
-        response = await fetcher.get(url)
-        if response is None:
+        templates = (
+            [f"https://dir.indiamart.com/impcat/{path}" for path in _PAN_INDIA_SLUGS]
+            if slug == "impcat"
+            else [INDIAMART_URL_TEMPLATE.format(city=slug)]
+        )
+        for url in templates:
             if fetcher.is_rate_limited(url):
-                break
-            continue
-        default_city = "India" if slug == "impcat" else slug
-        companies.extend(parse_indiamart_page(response.text, url, default_city))
+                return companies
+            response = await fetcher.get(url)
+            if response is None:
+                if fetcher.is_rate_limited(url):
+                    return companies
+                continue
+            default_city = "India" if slug == "impcat" else slug
+            companies.extend(parse_indiamart_page(response.text, url, default_city))
     return companies

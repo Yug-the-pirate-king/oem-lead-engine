@@ -112,7 +112,12 @@ async def crawl_company(
     pdf_seen: set[str] = set()
     evidence: list[str] = []
     website_pages: list[tuple[str, str]] = []
-    all_contacts: dict[str, set[str]] = {"emails": set(), "phones": set(), "whatsapp": set()}
+    all_contacts: dict[str, set[str]] = {
+        "emails": set(),
+        "phones": set(),
+        "whatsapp": set(),
+        "contact_persons": set(),
+    }
     pages_crawled = 0
     attempts = 0
     max_attempts = max_pages * 3
@@ -179,6 +184,7 @@ async def crawl_company(
     company.emails = merge_unique(company.emails, sorted(all_contacts["emails"]))
     company.phones = merge_unique(company.phones, sorted(all_contacts["phones"]))
     company.whatsapp = merge_unique(company.whatsapp, sorted(all_contacts["whatsapp"]))
+    company.contact_person = merge_unique(company.contact_person, sorted(all_contacts["contact_persons"]))
     company.evidence = merge_unique(company.evidence, evidence)
     company.crawled_at = datetime.now(UTC).isoformat(timespec="seconds")
     return assess_catalogue_fit(company, website_pages)
