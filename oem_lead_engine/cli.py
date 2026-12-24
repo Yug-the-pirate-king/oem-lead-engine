@@ -155,6 +155,13 @@ def write_exports(store: LeadStore, output_dir: Path, *, require_phone: bool = T
                 f"Note: {target_path} is locked (e.g. open in Excel); "
                 f"exported to {written} instead."
             )
+    dialer_path = output_dir / "dialer_ready_leads.csv"
+    dialer_written = store.export_dialer_csv(dialer_path)
+    if dialer_written != dialer_path:
+        print(
+            f"Note: {dialer_path} is locked (e.g. open in Excel); "
+            f"exported to {dialer_written} instead."
+        )
 
 
 def print_review_queue(store: LeadStore) -> None:

@@ -17,6 +17,19 @@ INDIAN_LANDLINE_RE = re.compile(
 )
 WHATSAPP_HOSTS = {"wa.me", "api.whatsapp.com", "chat.whatsapp.com", "web.whatsapp.com"}
 _REPEATED_DIGIT_RE = re.compile(r"^\+91(\d)\1{9}$")
+# IndiaMART PNS virtual call-forwarding prefixes and non-mobile 68xx/69xx ranges.
+_VIRTUAL_PNS_PREFIXES = ("+917949", "+917942", "+917943", "+918047", "+918048", "+918043", "+918045", "+918046")
+_VALID_MOBILE_START_RE = re.compile(r"^\+91(?:[789]\d{9}|6[0-5]\d{8})$")
+
+
+def is_virtual_pns(phone: str) -> bool:
+    return any(phone.startswith(prefix) for prefix in _VIRTUAL_PNS_PREFIXES)
+
+
+def is_direct_indian_mobile(phone: str) -> bool:
+    if not _VALID_MOBILE_START_RE.match(phone):
+        return False
+    return not is_virtual_pns(phone)
 
 _ROLE_TITLES = (
     r"Managing\s+Director|Joint\s+Managing\s+Director|Executive\s+Director|"
@@ -125,11 +138,12 @@ def _extract_target_persons(text: str) -> list[str]:
     return list(found.values())
 
 
-def _phone_sort_key(phone: str, verified: set[str] | None = None) -> tuple[int, int, str]:
-    # Prioritize verified numbers first, then Indian mobile numbers (+91[6-9]...), then landlines.
+def _phone_sort_key(phone: str, verified: set[str] | None = None) -> tuple[int, int, int, str]:
+    # Prioritize verified numbers, then direct mobiles (non-PNS), then virtual PNS, then landlines.
     is_verified = 0 if (verified and phone in verified) else 1
-    is_mobile = len(phone) == 13 and phone.startswith("+91") and phone[3] in "6789"
-    return (is_verified, 0 if is_mobile else 1, phone)
+    is_direct_mob = 0 if is_direct_indian_mobile(phone) else 1
+    is_mobile = 0 if (len(phone) == 13 and phone.startswith("+91") and phone[3] in "6789") else 1
+    return (is_verified, is_direct_mob, is_mobile, phone)
 
 
 def extract_contact_data(soup: BeautifulSoup, text: str) -> dict[str, list[str]]:

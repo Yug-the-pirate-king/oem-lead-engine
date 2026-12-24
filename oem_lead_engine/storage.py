@@ -427,5 +427,123 @@ class LeadStore:
                 writer.writerows(rows_out)
             return fallback
 
+    def export_dialer_csv(
+        self,
+        path: str | Path,
+        *,
+        max_phones_per_company: int = 2,
+    ) -> Path:
+        """Export deduplicated, dialer-ready rows capped to max_phones_per_company direct numbers."""
+        from .enrichment.contacts import is_direct_indian_mobile, is_virtual_pns
+        from .scrapers.common import valid_email
+
+        output = Path(path)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        rows = self.connection.execute(
+            f"SELECT {', '.join(COLUMNS)} FROM leads "
+            "WHERE (phones != '' OR whatsapp != '') AND qualification_status != 'rejected' "
+            "ORDER BY (phones = '') ASC, (whatsapp = '') ASC, (emails = '') ASC, "
+            "company_name COLLATE NOCASE"
+        ).fetchall()
+
+        seen_phones: set[str] = set()
+        seen_emails: set[str] = set()
+        dialer_rows: list[dict[str, str]] = []
+        fieldnames = (
+            "Company",
+            "Phone",
+            "Phone Type",
+            "Email",
+            "City",
+            "Contact Person",
+            "Product",
+            "Source",
+            "Website",
+        )
+
+        for row in rows:
+            rec = {col: str(row[col] or "") for col in COLUMNS}
+            raw_emails = [
+                e.strip().lower()
+                for e in rec["emails"].split(";")
+                if e.strip() and valid_email(e.strip().lower())
+            ]
+            # Dedupe companies sharing the exact same non-generic email (e.g. Kashyap + MK5).
+            if raw_emails and any(e in seen_emails for e in raw_emails):
+                continue
+
+            raw_nums = [
+                p.strip()
+                for p in f"{rec['whatsapp']};{rec['phones']}".split(";")
+                if p.strip()
+            ]
+            unique_nums: list[str] = []
+            for n in raw_nums:
+                if n not in unique_nums and n not in seen_phones:
+                    unique_nums.append(n)
+
+            direct_mobiles = [n for n in unique_nums if is_direct_indian_mobile(n)]
+            other_valid = [
+                n for n in unique_nums
+                if not is_direct_indian_mobile(n)
+                and not (len(n) == 13 and n.startswith("+916") and n[4] in "6789")
+            ]
+            chosen = direct_mobiles[:max_phones_per_company]
+            if not chosen and other_valid:
+                chosen = other_valid[:1]
+            if not chosen:
+                continue
+
+            seen_emails.update(raw_emails)
+            clean_email_str = "; ".join(raw_emails)
+            for num in chosen:
+                seen_phones.add(num)
+                ptype = (
+                    "direct_mobile"
+                    if is_direct_indian_mobile(num)
+                    else ("virtual_pns" if is_virtual_pns(num) else "landline")
+                )
+                dialer_rows.append(
+                    {
+                        "Company": rec["company_name"],
+                        "Phone": f'="{num}"',
+                        "Phone Type": ptype,
+                        "Email": clean_email_str,
+                        "City": rec["city"],
+                        "Contact Person": rec["contact_person"],
+                        "Product": rec["product"],
+                        "Source": rec["source"],
+                        "Website": rec["website"],
+                    }
+                )
+
+        # Rank direct mobiles and mid-sized regional OEMs above giant MNCs/conglomerates.
+        giant_mnc_tokens = (
+            "milacron", "shibaura", "toshiba", "windsor", "ferromatik",
+            "haitian", "engel", "arburg", "sumitomo", "kraussmaffei",
+            "husky", "nissei", "negri bossi", "electronica",
+        )
+        dialer_rows.sort(
+            key=lambda r: (
+                0 if r["Phone Type"] == "direct_mobile" else 1,
+                1 if any(tok in r["Company"].casefold() for tok in giant_mnc_tokens) else 0,
+                r["Company"].casefold(),
+            )
+        )
+        try:
+            with output.open("w", newline="", encoding="utf-8-sig") as stream:
+                writer = csv.DictWriter(stream, fieldnames=fieldnames)
+                writer.writeheader()
+                writer.writerows(dialer_rows)
+            return output
+        except PermissionError:
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            fallback = output.with_name(f"{output.stem}_{stamp}{output.suffix}")
+            with fallback.open("w", newline="", encoding="utf-8-sig") as stream:
+                writer = csv.DictWriter(stream, fieldnames=fieldnames)
+                writer.writeheader()
+                writer.writerows(dialer_rows)
+            return fallback
+
     def close(self) -> None:
         self.connection.close()

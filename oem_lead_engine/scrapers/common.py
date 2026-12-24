@@ -54,6 +54,7 @@ _BLOCKED_EMAIL_SUBSTRINGS = (
     "example.org",
     "example.net",
     "yourdomain",
+    "domain.com",
     "indiamart.com",
     "noreply@",
     "no-reply@",

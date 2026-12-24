@@ -31,6 +31,7 @@ def test_valid_email_rejects_assets_and_placeholders() -> None:
     assert not valid_email("icon@2x.png")
     assert not valid_email("noreply@example.com")
     assert not valid_email("test@indiamart.com")
+    assert not valid_email("porto@domain.com")
 
 
 def test_phone_normalization() -> None:
@@ -314,6 +315,36 @@ def test_dedupe_and_lead_store_roundtrip(tmp_path: Path) -> None:
         no_phone_csv = tmp_path / "leads_with_phone.csv"
         store.export_csv(no_phone_csv, require_phone=True)
         assert "Acme Machines Pvt Ltd" not in no_phone_csv.read_text(encoding="utf-8-sig")
+
+        # export_dialer_csv caps at 2 direct mobiles, dedupes shared emails, and skips 68xx
+        store.upsert_many(
+            [
+                Company(
+                    company_name="Kashyap Industries",
+                    source="gmaps",
+                    phones="+919879504048; +919879504049; +919638990197",
+                    emails="sales@mk5.in",
+                ),
+                Company(
+                    company_name="MK5 Injection Moulding",
+                    source="gmaps",
+                    phones="+919879504048; +919879504049",
+                    emails="sales@mk5.in",
+                ),
+                Company(
+                    company_name="Ved Machinery",
+                    source="gmaps",
+                    phones="+916877829388",
+                ),
+            ]
+        )
+        dialer_csv = tmp_path / "dialer_ready_leads.csv"
+        store.export_dialer_csv(dialer_csv, max_phones_per_company=2)
+        dialer_text = dialer_csv.read_text(encoding="utf-8-sig")
+        assert "Kashyap Industries" in dialer_text
+        assert "MK5 Injection Moulding" not in dialer_text
+        assert "+916877829388" not in dialer_text
+        assert dialer_text.count("Kashyap Industries") == 2
     finally:
         store.close()
 

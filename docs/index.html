@@ -495,7 +495,10 @@
           <span class="tag">Excel-Safe</span>
         </div>
         <div class="meta">Download currently loaded leads with mobile numbers prioritized and protected from Excel scientific notation.</div>
-        <button id="exportBtn" class="btn soft" type="button">Download Filtered CSV</button>
+        <div class="row">
+          <button id="exportBtn" class="btn soft" type="button">Download Filtered CSV</button>
+          <button id="exportDialerBtn" class="btn" type="button">Download Dialer CSV (2/Co)</button>
+        </div>
       </div>
     </section>
 
@@ -508,7 +511,8 @@
         </div>
         <div class="row">
           <select id="leadPhoneFilter" aria-label="Filter by phone requirement" style="flex:1;">
-            <option value="phone">Phone / WhatsApp Required</option>
+            <option value="direct_mobile">Direct Mobile Only</option>
+            <option value="phone">All Phone / WhatsApp</option>
             <option value="all">Show All Loaded</option>
           </select>
           <select id="leadSourceFilter" aria-label="Filter by source" style="flex:1;">
@@ -781,23 +785,48 @@
         .replace(/\{product\}/g, product);
     }
 
+    const VIRTUAL_PNS_PREFIXES = ["+917949", "+917942", "+917943", "+918047", "+918048", "+918043", "+918045", "+918046"];
+    const GIANT_MNC_TOKENS = ["milacron", "shibaura", "toshiba", "windsor", "ferromatik", "haitian", "engel", "arburg", "sumitomo", "kraussmaffei", "husky", "nissei", "negri bossi", "electronica"];
+
+    function classifyPhone(num) {
+      const s = String(num || "").trim();
+      if (VIRTUAL_PNS_PREFIXES.some(p => s.startsWith(p))) return "virtual_pns";
+      if (/^\+91(?:[789]\d{9}|6[0-5]\d{8})$/.test(s)) return "direct_mobile";
+      return "landline";
+    }
+
+    function isGiantMnc(name) {
+      const lower = String(name || "").toLowerCase();
+      return GIANT_MNC_TOKENS.some(t => lower.includes(t));
+    }
+
     function renderPhoneLayer(l) {
       const rawPhones = (l.phones || "").split(";").map(s => s.trim()).filter(Boolean);
       const rawWa = (l.whatsapp || "").split(";").map(s => s.trim()).filter(Boolean);
-      const allNums = Array.from(new Set([...rawPhones, ...rawWa]));
+      const allNums = Array.from(new Set([...rawPhones, ...rawWa]))
+        .filter(n => !/^\+916[6-9]\d{8}$/.test(n))
+        .sort((a, b) => {
+          const rank = t => (t === "direct_mobile" ? 0 : t === "virtual_pns" ? 1 : 2);
+          return rank(classifyPhone(a)) - rank(classifyPhone(b));
+        });
       if (!allNums.length) return "";
       const waMsg = encodeURIComponent(buildOutreachText(settings.wa_template || DEFAULT_SETTINGS.wa_template, l));
+      const badgeFor = (ptype) => ptype === "direct_mobile"
+        ? '<span class="tag approved" style="font-size:0.68rem;">Direct</span>'
+        : ptype === "virtual_pns"
+          ? '<span class="tag" style="font-size:0.68rem;">Virtual PNS</span>'
+          : '<span class="tag" style="font-size:0.68rem;">Landline</span>';
       if (allNums.length === 1) {
         const num = allNums[0];
+        const ptype = classifyPhone(num);
         const waDigits = num.replace(/\D/g, "");
-        const isMobile = waDigits.length === 12 && waDigits.startsWith("91") && "6789".includes(waDigits[2]);
         return `
           <div class="phone-layer">
             <div class="phone-row">
-              <span class="phone-num">${escapeHtml(num)}</span>
+              <span class="phone-num">${escapeHtml(num)} ${badgeFor(ptype)}</span>
               <div class="phone-actions">
                 <a class="btn mini" href="tel:${encodeURIComponent(num)}">Call</a>
-                ${isMobile ? `<a class="btn mini approve" target="_blank" rel="noopener" href="https://wa.me/${waDigits}?text=${waMsg}">WhatsApp</a>` : ""}
+                ${ptype === "direct_mobile" ? `<a class="btn mini approve" target="_blank" rel="noopener" href="https://wa.me/${waDigits}?text=${waMsg}">WhatsApp</a>` : ""}
               </div>
             </div>
           </div>
@@ -805,16 +834,16 @@
       }
       return `
         <div class="phone-layer">
-          <div style="font-size:0.76rem; font-weight:700; color:var(--muted);">${allNums.length} Numbers — Tap any to call or WhatsApp:</div>
+          <div style="font-size:0.76rem; font-weight:700; color:var(--muted);">${allNums.length} Numbers — Direct Mobiles first:</div>
           ${allNums.map((num, idx) => {
+            const ptype = classifyPhone(num);
             const waDigits = num.replace(/\D/g, "");
-            const isMobile = waDigits.length === 12 && waDigits.startsWith("91") && "6789".includes(waDigits[2]);
             return `
               <div class="phone-row">
-                <span class="phone-num">${idx + 1}. ${escapeHtml(num)}</span>
+                <span class="phone-num">${idx + 1}. ${escapeHtml(num)} ${badgeFor(ptype)}</span>
                 <div class="phone-actions">
                   <a class="btn mini" href="tel:${encodeURIComponent(num)}">Call</a>
-                  ${isMobile ? `<a class="btn mini approve" target="_blank" rel="noopener" href="https://wa.me/${waDigits}?text=${waMsg}">WA</a>` : ""}
+                  ${ptype === "direct_mobile" ? `<a class="btn mini approve" target="_blank" rel="noopener" href="https://wa.me/${waDigits}?text=${waMsg}">WA</a>` : ""}
                 </div>
               </div>
             `;
@@ -825,14 +854,24 @@
 
     function renderLeads() {
       const q = $("searchBox").value.trim().toLowerCase();
-      const phoneOnly = $("leadPhoneFilter").value === "phone";
+      const phoneFilter = $("leadPhoneFilter").value;
       const srcFilter = $("leadSourceFilter").value;
       const filtered = allLeads.filter(l => {
-        if (phoneOnly && !l.phones && !l.whatsapp) return false;
+        const nums = `${l.phones || ""};${l.whatsapp || ""}`.split(";").map(s => s.trim()).filter(Boolean);
+        if (phoneFilter === "direct_mobile" && !nums.some(n => classifyPhone(n) === "direct_mobile")) return false;
+        if (phoneFilter === "phone" && !nums.length) return false;
         if (srcFilter && !(l.source || "").toLowerCase().includes(srcFilter)) return false;
         if (!q) return true;
         return [l.company_name, l.city, l.product, l.contact_person, l.phones, l.emails, l.source]
           .some(v => (v || "").toLowerCase().includes(q));
+      }).sort((a, b) => {
+        const aDirect = `${a.phones || ""};${a.whatsapp || ""}`.split(";").some(n => classifyPhone(n.trim()) === "direct_mobile") ? 0 : 1;
+        const bDirect = `${b.phones || ""};${b.whatsapp || ""}`.split(";").some(n => classifyPhone(n.trim()) === "direct_mobile") ? 0 : 1;
+        if (aDirect !== bDirect) return aDirect - bDirect;
+        const aMnc = isGiantMnc(a.company_name) ? 1 : 0;
+        const bMnc = isGiantMnc(b.company_name) ? 1 : 0;
+        if (aMnc !== bMnc) return aMnc - bMnc;
+        return (a.company_name || "").localeCompare(b.company_name || "");
       });
 
       $("leadList").innerHTML = filtered.slice(0, 200).map(l => {
@@ -1219,8 +1258,55 @@
     $("leadSourceFilter").addEventListener("change", renderLeads);
     $("auditFilter").addEventListener("change", renderAudit);
     $("auditSearch").addEventListener("input", renderAudit);
+    function exportDialerCSV() {
+      if (!allLeads.length) {
+        showStatus("Load a CSV or local leads first.");
+        return;
+      }
+      const seenEmails = new Set();
+      const seenPhones = new Set();
+      const rows = [];
+      const ordered = [...allLeads].sort((a, b) => (isGiantMnc(a.company_name) ? 1 : 0) - (isGiantMnc(b.company_name) ? 1 : 0));
+      for (const l of ordered) {
+        if (l.qualification_status === "rejected") continue;
+        const emails = (l.emails || "").split(";").map(e => e.trim().toLowerCase()).filter(e => e && !e.includes("domain.com"));
+        if (emails.length && emails.some(e => seenEmails.has(e))) continue;
+        const nums = Array.from(new Set(`${l.whatsapp || ""};${l.phones || ""}`.split(";").map(s => s.trim()).filter(Boolean)))
+          .filter(n => !seenPhones.has(n) && !/^\+916[6-9]\d{8}$/.test(n));
+        const directs = nums.filter(n => classifyPhone(n) === "direct_mobile").slice(0, 2);
+        const chosen = directs.length ? directs : nums.slice(0, 1);
+        if (!chosen.length) continue;
+        emails.forEach(e => seenEmails.add(e));
+        for (const num of chosen) {
+          seenPhones.add(num);
+          rows.push({
+            Company: l.company_name || "",
+            Phone: `="${num}"`,
+            "Phone Type": classifyPhone(num),
+            Email: emails.join("; "),
+            City: l.city || "",
+            "Contact Person": l.contact_person || "",
+            Product: l.product || "",
+            Source: l.source || "",
+            Website: l.website || "",
+          });
+        }
+      }
+      const cols = ["Company", "Phone", "Phone Type", "Email", "City", "Contact Person", "Product", "Source", "Website"];
+      const csvLines = [cols.join(","), ...rows.map(r => cols.map(c => `"${String(r[c] || "").replace(/"/g, '""')}"`).join(","))];
+      const blob = new Blob(["\uFEFF" + csvLines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "dialer_ready_leads.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+      showStatus(`Exported ${rows.length} dialer-ready rows.`);
+    }
+
     $("runBtn").addEventListener("click", runPipeline);
     $("exportBtn").addEventListener("click", exportFilteredCSV);
+    $("exportDialerBtn").addEventListener("click", exportDialerCSV);
 
     applySettingsToUI();
     showPortal();
