@@ -99,6 +99,11 @@ def parse_args() -> argparse.Namespace:
         help="Search DuckDuckGo HTML for an official website when missing",
     )
     parser.add_argument(
+        "--publish-cloud",
+        action="store_true",
+        help="Upload output/all_candidates.csv to the latest-leads GitHub Release (uses OEM_GITHUB_TOKEN)",
+    )
+    parser.add_argument(
         "--list-review-queue",
         action="store_true",
         help="Print candidates in ready_for_human with their verified evidence (no crawling)",
@@ -409,7 +414,59 @@ async def run(args: argparse.Namespace) -> int:
         f"Injection-moulding review rows: {injection_ready_count}; "
         f"approved outreach rows: {injection_approved_count}"
     )
+    if getattr(args, "publish_cloud", False):
+        _publish_to_cloud(output_dir / "all_candidates.csv")
     return 0
+
+
+def _load_dotenv() -> None:
+    env_file = Path(".env")
+    if not env_file.is_file():
+        return
+    for line in env_file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, val = line.partition("=")
+        os.environ.setdefault(key.strip(), val.strip().strip('"').strip("'"))
+
+
+def _publish_to_cloud(csv_path: Path) -> None:
+    _load_dotenv()
+    token = os.getenv("OEM_GITHUB_TOKEN", "").strip()
+    repo = os.getenv("OEM_GITHUB_REPO", "Yug-the-pirate-king/oem-lead-engine").strip()
+    if not token:
+        print("Cloud publish skipped: OEM_GITHUB_TOKEN is not set in .env or environment.")
+        return
+    if not csv_path.is_file():
+        print(f"Cloud publish skipped: {csv_path} not found.")
+        return
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {token}",
+        "User-Agent": "OEMLeadEngine-Publisher/1.0",
+    }
+    with httpx.Client(timeout=30.0) as client:
+        rel = client.get(f"https://api.github.com/repos/{repo}/releases/tags/latest-leads", headers=headers)
+        if rel.status_code == 404:
+            rel = client.post(
+                f"https://api.github.com/repos/{repo}/releases",
+                headers=headers,
+                json={"tag_name": "latest-leads", "name": "Latest Shared Leads"},
+            )
+        rel.raise_for_status()
+        release = rel.json()
+        for asset in release.get("assets") or []:
+            if asset.get("name") == csv_path.name:
+                client.delete(asset["url"], headers=headers)
+        upload_url = release["upload_url"].split("{", 1)[0] + f"?name={csv_path.name}"
+        up = client.post(
+            upload_url,
+            headers={**headers, "Content-Type": "text/csv; charset=utf-8"},
+            content=csv_path.read_bytes(),
+        )
+        up.raise_for_status()
+    print(f"Published {csv_path} to {repo} (latest-leads release) for shared Vercel dashboard.")
 
 
 def main() -> None:
