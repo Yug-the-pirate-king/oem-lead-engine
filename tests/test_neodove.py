@@ -35,10 +35,10 @@ def test_build_neodove_payloads_dedupes_caps_and_orders() -> None:
     ]
     payloads = build_neodove_payloads(leads, max_phones_per_company=2)
     assert len(payloads) == 3
-    assert payloads[0]["name"] == "Alpha Machines"
-    assert payloads[0]["mobile"] == "+919825022222"
-    assert payloads[1]["name"] == "Alpha Machines"
-    assert payloads[2]["name"] == "Milacron India"
+    assert payloads[0]["Name"] == "Alpha Machines"
+    assert payloads[0]["Mobile"] == 9825022222
+    assert payloads[1]["Name"] == "Alpha Machines"
+    assert payloads[2]["Name"] == "Milacron India"
 
 
 def test_push_to_neodove_posts_raw_json() -> None:
@@ -51,9 +51,9 @@ def test_push_to_neodove_posts_raw_json() -> None:
     client = httpx.Client(transport=httpx.MockTransport(handler))
     res = push_to_neodove(
         "https://api.neodove.com/custom/test-endpoint",
-        [{"name": "Alpha Machines", "mobile": "+919825022222", "email": "sales@alpha.in"}],
+        [{"Name": "Alpha Machines", "Mobile": 9825022222, "Email": "sales@alpha.in"}],
         client=client,
     )
     assert res["pushed"] == 1
     assert res["failed"] == 0
-    assert b'"mobile": "+919825022222"' in captured[0] or b'"mobile":"+919825022222"' in captured[0]
+    assert b'"Mobile":9825022222' in captured[0] or b'"Mobile": 9825022222' in captured[0]

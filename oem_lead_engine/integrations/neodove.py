@@ -68,16 +68,18 @@ def build_neodove_payloads(
         for num in chosen:
             seen_phones.add(num)
             is_direct = 0 if is_direct_indian_mobile(num) else (1 if is_virtual_pns(num) else 2)
+            ten_digit = num[-10:] if len(num) >= 10 and num[-10:].isdigit() else num
+            mobile_val: int | str = int(ten_digit) if ten_digit.isdigit() else num
             ranked.append(
                 (
                     is_direct,
                     is_mnc,
                     {
-                        "name": name,
-                        "mobile": num,
-                        "email": email_str,
-                        "city": (rec.get("city") or "").strip(),
-                        "product": (rec.get("product") or "").strip(),
+                        "Name": name,
+                        "Mobile": mobile_val,
+                        "Email": email_str,
+                        "detail": (rec.get("city") or "").strip(),
+                        "detail2": (rec.get("product") or "").strip(),
                         "contact_person": (rec.get("contact_person") or "").strip(),
                         "website": (rec.get("website") or "").strip(),
                         "source": (rec.get("source") or "").strip(),
@@ -85,7 +87,7 @@ def build_neodove_payloads(
                 )
             )
 
-    ranked.sort(key=lambda item: (item[0], item[1], item[2]["name"].casefold()))
+    ranked.sort(key=lambda item: (item[0], item[1], str(item[2]["Name"]).casefold()))
     return [item[2] for item in ranked]
 
 
@@ -117,11 +119,11 @@ def push_to_neodove(
                 else:
                     failed += 1
                     if len(errors) < 5:
-                        errors.append(f"{item['name']}: HTTP {resp.status_code}")
+                        errors.append(f"{item.get('Name', '')}: HTTP {resp.status_code}")
             except httpx.HTTPError as err:
                 failed += 1
                 if len(errors) < 5:
-                    errors.append(f"{item['name']}: {type(err).__name__}")
+                    errors.append(f"{item.get('Name', '')}: {type(err).__name__}")
     finally:
         if owns_client:
             http.close()
