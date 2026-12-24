@@ -57,3 +57,26 @@ def test_push_to_neodove_posts_raw_json() -> None:
     assert res["pushed"] == 1
     assert res["failed"] == 0
     assert b'"Mobile":9825022222' in captured[0] or b'"Mobile": 9825022222' in captured[0]
+
+
+def test_normalize_neodove_webhook_event() -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("api_index", "api/index.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    event = mod._normalize_webhook_event(
+        {
+            "Name": "Sumitek Natraj",
+            "Mobile": "9727327925",
+            "Lead Status": "open",
+            "Classification": "warm",
+            "summary": "Agreed to receive catalogue",
+        }
+    )
+    assert event["Name"] == "Sumitek Natraj"
+    assert event["Phone"] == "+919727327925"
+    assert event["Classification"] == "warm"
+    assert event["Last Call Summary"] == "Agreed to receive catalogue"

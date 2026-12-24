@@ -49,16 +49,130 @@ def _clean_excel_phone(val: str) -> str:
     return s
 
 
-def _fetch_shared_leads(repo: str, token: str) -> tuple[list[dict[str, str]], str]:
+def _normalize_webhook_event(body: dict[str, object]) -> dict[str, str]:
+    """Normalize an inbound NeoDove webhook payload into a CRM update record."""
+    name = str(body.get("name") or body.get("Name") or body.get("company_name") or "").strip()
+    mobile = str(body.get("mobile") or body.get("Mobile") or body.get("phone") or body.get("Phone") or "").strip()
+    digits = "".join(ch for ch in mobile if ch.isdigit())
+    if len(digits) >= 10:
+        mobile = f"+91{digits[-10:]}"
+    status = str(body.get("status") or body.get("Status") or body.get("disposition") or "").strip()
+    lead_status = str(body.get("lead_status") or body.get("Lead Status") or body.get("stage") or "").strip()
+    classification = str(body.get("classification") or body.get("Classification") or "").strip()
+    summary = str(
+        body.get("summary")
+        or body.get("Last Call Summary")
+        or body.get("notes")
+        or body.get("remarks")
+        or ""
+    ).strip()
+    followup = str(body.get("followup_date") or body.get("Follow-up Date") or "").strip()
+    q1 = str(body.get("q1") or body.get("Q1: Does the company manufacture Injection Moulding Machines?") or "").strip()
+    return {
+        "Name": name,
+        "Phone": mobile,
+        "Status": status,
+        "Lead Status": lead_status,
+        "Classification": classification,
+        "Last Call Summary": summary,
+        "Follow-up Date": followup,
+        "Q1: Does the company manufacture Injection Moulding Machines?": q1,
+        "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+
+
+def _github_headers(token: str) -> dict[str, str]:
     headers = {
         "Accept": "application/vnd.github+json",
         "User-Agent": "OEMLeadEngine-Portal/1.0",
     }
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    rel_req = urllib.request.Request(
+    return headers
+
+
+def _get_or_create_release(repo: str, token: str) -> dict[str, object]:
+    headers = _github_headers(token)
+    req = urllib.request.Request(
         f"https://api.github.com/repos/{repo}/releases/tags/latest-leads",
         headers=headers,
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as err:
+        if err.code != 404 or not token:
+            raise
+        create_req = urllib.request.Request(
+            f"https://api.github.com/repos/{repo}/releases",
+            data=json.dumps({"tag_name": "latest-leads", "name": "Latest Shared Leads"}).encode("utf-8"),
+            method="POST",
+            headers={**headers, "Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(create_req, timeout=15) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+
+def _download_asset(asset_url: str, token: str) -> bytes:
+    headers = {
+        "Accept": "application/octet-stream",
+        "User-Agent": "OEMLeadEngine-Portal/1.0",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(asset_url, headers=headers)
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        return resp.read()
+
+
+def _save_crm_update(repo: str, token: str, event: dict[str, str]) -> None:
+    if not token or (not event.get("Name") and not event.get("Phone")):
+        return
+    release = _get_or_create_release(repo, token)
+    assets = release.get("assets") or []
+    existing_asset = next((a for a in assets if a.get("name") == "crm_updates.json"), None)
+    updates: list[dict[str, str]] = []
+    if existing_asset:
+        try:
+            updates = json.loads(_download_asset(str(existing_asset["url"]), token).decode("utf-8"))
+            if not isinstance(updates, list):
+                updates = []
+        except Exception:
+            updates = []
+
+    key_phone = event.get("Phone", "")
+    key_name = event.get("Name", "").lower()
+    updates = [
+        u for u in updates
+        if not ((key_phone and u.get("Phone") == key_phone) or (key_name and (u.get("Name") or "").lower() == key_name))
+    ]
+    updates.append(event)
+    updates = updates[-500:]
+
+    if existing_asset:
+        del_req = urllib.request.Request(
+            str(existing_asset["url"]),
+            method="DELETE",
+            headers=_github_headers(token),
+        )
+        with urllib.request.urlopen(del_req, timeout=10):
+            pass
+
+    upload_url = str(release["upload_url"]).split("{", 1)[0] + "?name=crm_updates.json"
+    up_req = urllib.request.Request(
+        upload_url,
+        data=json.dumps(updates, indent=2).encode("utf-8"),
+        method="POST",
+        headers={**_github_headers(token), "Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(up_req, timeout=15):
+        pass
+
+
+def _fetch_shared_leads(repo: str, token: str) -> tuple[list[dict[str, str]], str]:
+    rel_req = urllib.request.Request(
+        f"https://api.github.com/repos/{repo}/releases/tags/latest-leads",
+        headers=_github_headers(token),
     )
     with urllib.request.urlopen(rel_req, timeout=15) as resp:
         release = json.loads(resp.read().decode("utf-8"))
@@ -68,16 +182,7 @@ def _fetch_shared_leads(repo: str, token: str) -> tuple[list[dict[str, str]], st
     if not csv_asset:
         return [], ""
 
-    asset_headers = {
-        "Accept": "application/octet-stream",
-        "User-Agent": "OEMLeadEngine-Portal/1.0",
-    }
-    if token:
-        asset_headers["Authorization"] = f"Bearer {token}"
-    asset_req = urllib.request.Request(csv_asset["url"], headers=asset_headers)
-    with urllib.request.urlopen(asset_req, timeout=20) as resp:
-        raw_csv = resp.read().decode("utf-8-sig", errors="replace")
-
+    raw_csv = _download_asset(str(csv_asset["url"]), token).decode("utf-8-sig", errors="replace")
     reader = csv.DictReader(io.StringIO(raw_csv))
     leads: list[dict[str, str]] = []
     for row in reader:
@@ -85,6 +190,38 @@ def _fetch_shared_leads(repo: str, token: str) -> tuple[list[dict[str, str]], st
         item["phones"] = _clean_excel_phone(item.get("phones", ""))
         item["whatsapp"] = _clean_excel_phone(item.get("whatsapp", ""))
         leads.append(item)
+
+    crm_asset = next((a for a in assets if a.get("name") == "crm_updates.json"), None)
+    if crm_asset:
+        try:
+            crm_updates = json.loads(_download_asset(str(crm_asset["url"]), token).decode("utf-8"))
+            if isinstance(crm_updates, list):
+                by_name = {u.get("Name", "").lower(): u for u in crm_updates if u.get("Name")}
+                by_phone = {u.get("Phone", ""): u for u in crm_updates if u.get("Phone")}
+                for item in leads:
+                    match = by_name.get((item.get("company_name") or "").lower())
+                    if not match:
+                        for p in (item.get("phones") or "").split(";"):
+                            if p.strip() in by_phone:
+                                match = by_phone[p.strip()]
+                                break
+                    if match:
+                        ls = (match.get("Lead Status") or "").lower()
+                        cls = (match.get("Classification") or "").lower()
+                        q1 = (match.get("Q1: Does the company manufacture Injection Moulding Machines?") or "").lower()
+                        if q1 == "no" or (ls == "not_interested" and cls != "warm"):
+                            item["qualification_status"] = "rejected"
+                            item["workflow_status"] = "rejected"
+                        elif cls == "warm" or q1 == "yes":
+                            if item.get("qualification_status") in {"", "unverified", "review_required"}:
+                                item["qualification_status"] = "qualified_adjacent"
+                                item["workflow_status"] = "ready_for_human"
+                        summary = match.get("Last Call Summary") or match.get("Status") or ""
+                        if summary:
+                            item["qualification_reason"] = f"CRM: {summary}"
+        except Exception:
+            pass
+
     return leads, str(csv_asset.get("updated_at") or release.get("published_at") or "")
 
 
@@ -231,8 +368,15 @@ class handler(BaseHTTPRequestHandler):
             return
 
         if action == "neodove-webhook" or path == "/api/neodove-webhook":
-            # Outbound webhook from NeoDove (receives real-time call outcome JSON).
-            self._reply(200, {"ok": True, "received": bool(body)})
+            # Outbound webhook from NeoDove: persist CRM call outcome to shared cloud state.
+            repo = os.getenv("OEM_GITHUB_REPO", "Yug-the-pirate-king/oem-lead-engine").strip()
+            gh_token = os.getenv("OEM_GITHUB_TOKEN", "").strip()
+            event = _normalize_webhook_event(body)
+            try:
+                _save_crm_update(repo, gh_token, event)
+                self._reply(200, {"ok": True, "received": bool(body), "saved": bool(gh_token)})
+            except Exception as err:
+                self._reply(200, {"ok": True, "received": bool(body), "saved": False, "note": str(err)})
             return
 
         if not self._is_authorized():

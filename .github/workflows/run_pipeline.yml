@@ -63,29 +63,37 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release download latest-leads -p all_candidates.csv -D /tmp/seed --clobber; then
+            gh release download latest-leads -p crm_updates.json -D /tmp/seed --clobber || true
             python - <<'PY'
           import csv
+          import json
           from pathlib import Path
           from oem_lead_engine.models import Company
           from oem_lead_engine.storage import LeadStore
 
           csv_path = Path("/tmp/seed/all_candidates.csv")
-          if csv_path.is_file():
-              with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
-                  rows = list(csv.DictReader(f))
-              companies = []
-              for r in rows:
-                  for col in ("phones", "whatsapp"):
-                      v = (r.get(col) or "").strip()
-                      if v.startswith('="') and v.endswith('"'):
-                          r[col] = v[2:-1]
-                  companies.append(Company.from_dict(r))
-              store = LeadStore(Path("data") / "leads.sqlite")
-              try:
+          crm_path = Path("/tmp/seed/crm_updates.json")
+          store = LeadStore(Path("data") / "leads.sqlite")
+          try:
+              if csv_path.is_file():
+                  with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
+                      rows = list(csv.DictReader(f))
+                  companies = []
+                  for r in rows:
+                      for col in ("phones", "whatsapp"):
+                          v = (r.get(col) or "").strip()
+                          if v.startswith('="') and v.endswith('"'):
+                              r[col] = v[2:-1]
+                      companies.append(Company.from_dict(r))
                   store.upsert_many(companies)
-              finally:
-                  store.close()
-              print(f"Seeded {len(companies)} existing shared leads into SQLite.")
+                  print(f"Seeded {len(companies)} existing shared leads into SQLite.")
+              if crm_path.is_file():
+                  updates = json.loads(crm_path.read_text(encoding="utf-8"))
+                  if isinstance(updates, list) and updates:
+                      stats = store.import_dialer_results(updates)
+                      print(f"Applied CRM webhook updates: {stats}")
+          finally:
+              store.close()
           PY
           fi
       - name: Run Google Maps scraper (optional)
@@ -150,6 +158,7 @@ jobs:
             args+=(--push-neodove)
           fi
           python -m oem_lead_engine.cli "${args[@]}"
+          python -m oem_lead_engine.ml_scorer --train || true
       - name: Save lead database
         if: always() && hashFiles('data/leads.sqlite') != ''
         uses: actions/cache/save@v4
