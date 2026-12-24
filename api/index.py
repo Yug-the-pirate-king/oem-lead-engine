@@ -49,16 +49,60 @@ def _clean_excel_phone(val: str) -> str:
     return s
 
 
+_NEODOVE_HOT_STAGES = {
+    "technical discussion",
+    "quotation sent",
+    "quotation follow up",
+    "payment",
+    "order delivered",
+    "converted",
+}
+_NEODOVE_WARM_STAGES = {
+    "right company target",
+    "right person contact number",
+    "right person name",
+}
+_NEODOVE_LOST_STAGES = {"lost"}
+
+
 def _normalize_webhook_event(body: dict[str, object]) -> dict[str, str]:
-    """Normalize an inbound NeoDove webhook payload into a CRM update record."""
+    """Normalize an inbound NeoDove webhook payload (including NeoDove stages) into a CRM update record."""
     name = str(body.get("name") or body.get("Name") or body.get("company_name") or "").strip()
     mobile = str(body.get("mobile") or body.get("Mobile") or body.get("phone") or body.get("Phone") or "").strip()
     digits = "".join(ch for ch in mobile if ch.isdigit())
     if len(digits) >= 10:
         mobile = f"+91{digits[-10:]}"
+    stage = str(
+        body.get("stage")
+        or body.get("Stage")
+        or body.get("stage_name")
+        or body.get("lead_stage")
+        or body.get("Lead Status")
+        or body.get("lead_status")
+        or ""
+    ).strip()
     status = str(body.get("status") or body.get("Status") or body.get("disposition") or "").strip()
-    lead_status = str(body.get("lead_status") or body.get("Lead Status") or body.get("stage") or "").strip()
+    assigned_to = str(
+        body.get("assigned_to")
+        or body.get("lead_assigned_to")
+        or body.get("agent_name")
+        or body.get("owner")
+        or ""
+    ).strip()
     classification = str(body.get("classification") or body.get("Classification") or "").strip()
+    stage_l = stage.lower()
+    if not classification:
+        if stage_l in _NEODOVE_HOT_STAGES:
+            classification = "hot"
+        elif stage_l in _NEODOVE_WARM_STAGES:
+            classification = "warm"
+        elif stage_l in _NEODOVE_LOST_STAGES:
+            classification = "lost"
+
+    lead_status = str(body.get("lead_status") or body.get("Lead Status") or "").strip()
+    if not lead_status and stage_l in _NEODOVE_LOST_STAGES:
+        lead_status = "not_interested"
+
     summary = str(
         body.get("summary")
         or body.get("Last Call Summary")
@@ -66,15 +110,27 @@ def _normalize_webhook_event(body: dict[str, object]) -> dict[str, str]:
         or body.get("remarks")
         or ""
     ).strip()
-    followup = str(body.get("followup_date") or body.get("Follow-up Date") or "").strip()
+    followup = str(
+        body.get("follow_up_date")
+        or body.get("followup_date")
+        or body.get("follow_up")
+        or body.get("Follow-up Date")
+        or ""
+    ).strip()
     q1 = str(body.get("q1") or body.get("Q1: Does the company manufacture Injection Moulding Machines?") or "").strip()
+    if not q1 and (stage_l in _NEODOVE_HOT_STAGES or stage_l in _NEODOVE_WARM_STAGES):
+        q1 = "Yes"
+
+    parts = [p for p in [f"Stage: {stage}" if stage else "", f"Assigned: {assigned_to}" if assigned_to else "", summary] if p]
     return {
         "Name": name,
         "Phone": mobile,
+        "Stage": stage,
+        "Assigned To": assigned_to,
         "Status": status,
         "Lead Status": lead_status,
         "Classification": classification,
-        "Last Call Summary": summary,
+        "Last Call Summary": " · ".join(parts),
         "Follow-up Date": followup,
         "Q1: Does the company manufacture Injection Moulding Machines?": q1,
         "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -208,11 +264,15 @@ def _fetch_shared_leads(repo: str, token: str) -> tuple[list[dict[str, str]], st
                     if match:
                         ls = (match.get("Lead Status") or "").lower()
                         cls = (match.get("Classification") or "").lower()
+                        stage_l = (match.get("Stage") or "").lower()
                         q1 = (match.get("Q1: Does the company manufacture Injection Moulding Machines?") or "").lower()
-                        if q1 == "no" or (ls == "not_interested" and cls != "warm"):
+                        if stage_l in _NEODOVE_LOST_STAGES or cls == "lost" or q1 == "no" or (ls == "not_interested" and cls not in {"warm", "hot"}):
                             item["qualification_status"] = "rejected"
                             item["workflow_status"] = "rejected"
-                        elif cls == "warm" or q1 == "yes":
+                        elif stage_l in _NEODOVE_HOT_STAGES or cls == "hot":
+                            item["qualification_status"] = "qualified_adjacent"
+                            item["workflow_status"] = "approved_for_outreach"
+                        elif stage_l in _NEODOVE_WARM_STAGES or cls == "warm" or q1 == "yes":
                             if item.get("qualification_status") in {"", "unverified", "review_required"}:
                                 item["qualification_status"] = "qualified_adjacent"
                                 item["workflow_status"] = "ready_for_human"

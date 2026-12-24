@@ -71,12 +71,16 @@ def test_normalize_neodove_webhook_event() -> None:
         {
             "Name": "Sumitek Natraj",
             "Mobile": "9727327925",
-            "Lead Status": "open",
-            "Classification": "warm",
+            "stage": "Technical discussion",
+            "assigned_to": "Rahul",
+            "follow_up_date": "2026-12-26",
             "summary": "Agreed to receive catalogue",
         }
     )
     assert event["Name"] == "Sumitek Natraj"
     assert event["Phone"] == "+919727327925"
-    assert event["Classification"] == "warm"
-    assert event["Last Call Summary"] == "Agreed to receive catalogue"
+    assert event["Stage"] == "Technical discussion"
+    assert event["Assigned To"] == "Rahul"
+    assert event["Classification"] == "hot"
+    assert "Technical discussion" in event["Last Call Summary"]
+    assert "Rahul" in event["Last Call Summary"]

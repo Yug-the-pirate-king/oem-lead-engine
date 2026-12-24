@@ -550,17 +550,25 @@ class LeadStore:
             company = self.get_company(name)
             if company is None:
                 continue
+            stage = str(row.get("Stage") or row.get("stage") or "").strip().lower()
             lead_status = str(row.get("Lead Status") or "").strip().lower()
             classification = str(row.get("Classification") or "").strip().lower()
             q1 = str(row.get("Q1: Does the company manufacture Injection Moulding Machines?") or "").strip().lower()
             summary = str(row.get("Last Call Summary") or "").strip()
             followup = str(row.get("Follow-up Date") or "").strip()
 
-            if q1 == "no" or (lead_status == "not_interested" and classification != "warm"):
+            hot_stages = {"technical discussion", "quotation sent", "quotation follow up", "payment", "order delivered", "converted"}
+            warm_stages = {"right company target", "right person contact number", "right person name"}
+
+            if stage == "lost" or classification == "lost" or q1 == "no" or (lead_status == "not_interested" and classification not in {"warm", "hot"}):
                 company.qualification_status = "rejected"
                 company.workflow_status = "rejected"
                 rejected += 1
-            elif classification == "warm" or q1 == "yes":
+            elif stage in hot_stages or classification == "hot":
+                company.qualification_status = "qualified_adjacent"
+                company.workflow_status = "approved_for_outreach"
+                warm += 1
+            elif stage in warm_stages or classification == "warm" or q1 == "yes":
                 if company.qualification_status in {"unverified", "review_required"}:
                     company.qualification_status = "qualified_adjacent"
                     company.workflow_status = "ready_for_human"
