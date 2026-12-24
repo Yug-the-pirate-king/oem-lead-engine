@@ -836,6 +836,7 @@
         <div class="row export-actions">
           <button id="exportBtn" class="btn soft" type="button">Download Filtered CSV</button>
           <button id="exportDialerBtn" class="btn" type="button">Download Dialer CSV (2/Co)</button>
+          <button id="pushNeoDoveBtn" class="btn approve" type="button">Push to NeoDove</button>
           <label class="btn soft" for="dialerCsvFile" tabindex="0" role="button">Import Dialer CSV</label>
           <input id="dialerCsvFile" type="file" accept=".csv" style="display:none;" />
           <button id="markAllDoneBtn" class="btn reject" type="button">Mark Past Data Done</button>
@@ -2259,6 +2260,29 @@
     });
 
     $("exportDialerBtn").addEventListener("click", exportDialerCSV);
+    $("pushNeoDoveBtn").addEventListener("click", async () => {
+      const btn = $("pushNeoDoveBtn");
+      btn.disabled = true;
+      showStatus("Pushing active leads to NeoDove...");
+      try {
+        const token = localStorage.getItem("ole_auth_token") || "";
+        const res = await fetch("/api/push-neodove", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token,
+          },
+          body: JSON.stringify({ limit: isLocalMode ? 0 : 25 }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.message || `HTTP ${res.status}`);
+        showStatus(`NeoDove: pushed ${data.pushed} leads (${data.failed} failed, ${data.total_available} total ready).`);
+      } catch (err) {
+        showStatus("NeoDove push error: " + err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
     $("dialerCsvFile").addEventListener("change", async (e) => {
       const file = e.target.files[0];
       if (!file) return;

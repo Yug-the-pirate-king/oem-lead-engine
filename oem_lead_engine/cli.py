@@ -104,6 +104,17 @@ def parse_args() -> argparse.Namespace:
         help="Upload output/all_candidates.csv to the latest-leads GitHub Release (uses OEM_GITHUB_TOKEN)",
     )
     parser.add_argument(
+        "--push-neodove",
+        action="store_true",
+        help="Push active dialer-ready leads directly to NeoDove (uses NEODOVE_ENDPOINT_URL)",
+    )
+    parser.add_argument(
+        "--neodove-limit",
+        type=int,
+        default=0,
+        help="Optional max leads to push to NeoDove (0 = all)",
+    )
+    parser.add_argument(
         "--list-review-queue",
         action="store_true",
         help="Print candidates in ready_for_human with their verified evidence (no crawling)",
@@ -423,6 +434,21 @@ async def run(args: argparse.Namespace) -> int:
     )
     if getattr(args, "publish_cloud", False):
         _publish_to_cloud(output_dir / "all_candidates.csv")
+    if getattr(args, "push_neodove", False):
+        _load_dotenv()
+        neodove_url = os.getenv("NEODOVE_ENDPOINT_URL", "").strip()
+        if not neodove_url:
+            print("NeoDove push skipped: NEODOVE_ENDPOINT_URL is not set in .env or environment.")
+        else:
+            from .integrations.neodove import build_neodove_payloads, push_to_neodove
+
+            payloads = build_neodove_payloads([c.to_dict() for c in companies])
+            res = push_to_neodove(
+                neodove_url,
+                payloads,
+                limit=max(0, int(getattr(args, "neodove_limit", 0) or 0)),
+            )
+            print(f"NeoDove push: {res['pushed']} pushed, {res['failed']} failed (queued {res['total_queued']}).")
     return 0
 
 

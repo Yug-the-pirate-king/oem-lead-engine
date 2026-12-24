@@ -137,6 +137,7 @@ jobs:
           INPUT_SOURCES: ${{ inputs.sources }}
           INPUT_MAX_COMPANIES: ${{ inputs.max_companies }}
           INPUT_RESOLVE_WEBSITES: ${{ inputs.resolve_websites }}
+          NEODOVE_ENDPOINT_URL: ${{ secrets.NEODOVE_ENDPOINT_URL }}
         run: |
           : "${INPUT_SOURCES:=pmmai,plastivision,indiamart,gmaps}"
           : "${INPUT_MAX_COMPANIES:=150}"
@@ -144,6 +145,9 @@ jobs:
           args=(--sources "$INPUT_SOURCES" --gmaps-path gmapsdata --max-companies "$INPUT_MAX_COMPANIES" --output-dir output)
           if [ "$INPUT_RESOLVE_WEBSITES" = "true" ]; then
             args+=(--resolve-websites)
+          fi
+          if [ -n "${NEODOVE_ENDPOINT_URL:-}" ]; then
+            args+=(--push-neodove)
           fi
           python -m oem_lead_engine.cli "${args[@]}"
       - name: Save lead database

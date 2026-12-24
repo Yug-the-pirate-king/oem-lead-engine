@@ -199,6 +199,34 @@ class LeadWebHandler(SimpleHTTPRequestHandler):
                 store.close()
             return
 
+        if path == "/api/push-neodove":
+            neodove_url = os.getenv("NEODOVE_ENDPOINT_URL", "").strip()
+            if not neodove_url:
+                self._send_json(
+                    {"ok": False, "message": "NEODOVE_ENDPOINT_URL is not set in local .env or environment."},
+                    status=HTTPStatus.BAD_REQUEST,
+                )
+                return
+            from .integrations.neodove import build_neodove_payloads, push_to_neodove
+
+            leads = _load_leads(self.db_path, include_no_phone=False)
+            payloads = build_neodove_payloads(leads)
+            limit = int(body.get("limit") or 0)
+            res = push_to_neodove(neodove_url, payloads, limit=limit)
+            self._send_json({"ok": True, "total_available": len(payloads), **res})
+            return
+
+        if path == "/api/neodove-webhook":
+            name = str(body.get("name") or body.get("Name") or "").strip()
+            if name:
+                store = LeadStore(self.db_path)
+                try:
+                    store.import_dialer_results([body])  # type: ignore[list-item]
+                finally:
+                    store.close()
+            self._send_json({"ok": True, "received": bool(body)})
+            return
+
         if path == "/api/trigger-cloud":
             token = os.getenv("OEM_GITHUB_TOKEN", "").strip()
             repo = str(body.get("repo") or os.getenv("OEM_GITHUB_REPO") or "Yug-the-pirate-king/oem-lead-engine").strip()

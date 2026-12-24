@@ -5,6 +5,8 @@
     { "source": "/api/trigger-cloud", "destination": "/api/index?action=trigger-cloud" },
     { "source": "/api/cloud-leads", "destination": "/api/index?action=cloud-leads" },
     { "source": "/api/cloud-status", "destination": "/api/index?action=cloud-status" },
+    { "source": "/api/push-neodove", "destination": "/api/index?action=push-neodove" },
+    { "source": "/api/neodove-webhook", "destination": "/api/index?action=neodove-webhook" },
     { "source": "/api/login", "destination": "/api/index?action=login" }
   ]
 }

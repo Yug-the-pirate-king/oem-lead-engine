@@ -230,8 +230,46 @@ class handler(BaseHTTPRequestHandler):
                 self._reply(401, {"ok": False, "message": "Invalid username or password"})
             return
 
+        if action == "neodove-webhook" or path == "/api/neodove-webhook":
+            # Outbound webhook from NeoDove (receives real-time call outcome JSON).
+            self._reply(200, {"ok": True, "received": bool(body)})
+            return
+
         if not self._is_authorized():
             self._reply(401, {"ok": False, "message": "Please sign in first."})
+            return
+
+        if action == "push-neodove" or path == "/api/push-neodove":
+            neodove_url = os.getenv("NEODOVE_ENDPOINT_URL", "").strip()
+            if not neodove_url:
+                self._reply(400, {"ok": False, "message": "NEODOVE_ENDPOINT_URL is not configured in Vercel Env."})
+                return
+            repo = os.getenv("OEM_GITHUB_REPO", "Yug-the-pirate-king/oem-lead-engine").strip()
+            gh_token = os.getenv("OEM_GITHUB_TOKEN", "").strip()
+            leads_input = body.get("leads")
+            try:
+                if not isinstance(leads_input, list):
+                    leads_input, _ = _fetch_shared_leads(repo, gh_token)
+                from oem_lead_engine.integrations.neodove import build_neodove_payloads, push_to_neodove
+
+                payloads = build_neodove_payloads(leads_input)
+                limit = int(body.get("limit") or 25)
+                offset = int(body.get("offset") or 0)
+                batch = payloads[offset : offset + limit] if limit > 0 else payloads[offset:]
+                res = push_to_neodove(neodove_url, batch)
+                self._reply(
+                    200,
+                    {
+                        "ok": True,
+                        "pushed": res["pushed"],
+                        "failed": res["failed"],
+                        "total_available": len(payloads),
+                        "offset": offset,
+                        "errors": res["errors"],
+                    },
+                )
+            except Exception as err:
+                self._reply(502, {"ok": False, "message": str(err)})
             return
 
         token = os.getenv("OEM_GITHUB_TOKEN", "").strip()
