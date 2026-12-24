@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f5f2eb" />
   <title>OEM Lead Engine</title>
   <style>
     :root {
@@ -392,15 +393,318 @@
       .nav-btn { padding: 8px 12px; font-size: 0.82rem; }
     }
   </style>
+  <style id="ui-polish">
+    :root {
+      --bg: #f5f2eb;
+      --surface: #fffdf9;
+      --surface-2: #faf7f1;
+      --ink: #17181c;
+      --muted: #5f6676;
+      --border: #e6e0d5;
+      --border-strong: #d5ccbc;
+      --yellow: #f7dc72;
+      --yellow-2: #f2cd55;
+      --sage: #b9cc8d;
+      --lavender: #d9d6fb;
+      --peach: #f8d2b8;
+      --mint: #c5ece6;
+      --coral: #f7aaa4;
+      --pill: #17181c;
+      --pill-ink: #ffffff;
+      --focus: #2563eb;
+      --ring-track: rgba(23, 24, 28, 0.13);
+      --success: #15803d;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --danger-text: #991b1b;
+      --shadow-sm: 0 1px 2px rgba(23, 24, 28, 0.04), 0 4px 14px rgba(23, 24, 28, 0.04);
+      --shadow-md: 0 10px 26px rgba(23, 24, 28, 0.09);
+      --shadow-lg: 0 18px 50px rgba(23, 24, 28, 0.2);
+    }
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+    body {
+      background:
+        radial-gradient(60rem 26rem at 4% -8%, rgba(247, 220, 114, 0.28), transparent 60%),
+        radial-gradient(52rem 28rem at 100% 2%, rgba(197, 236, 230, 0.3), transparent 60%),
+        var(--bg);
+      padding: 18px 16px 112px;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    body.high-contrast {
+      --bg: #0b0f19;
+      --surface: #141b2d;
+      --surface-2: #182236;
+      --ink: #f8fafc;
+      --muted: #cbd5e1;
+      --border: #334155;
+      --border-strong: #475569;
+      --yellow: #332a0c;
+      --yellow-2: #2a230a;
+      --sage: #1b3821;
+      --lavender: #28234d;
+      --peach: #3d281b;
+      --mint: #153734;
+      --coral: #431b1e;
+      --pill: #f8fafc;
+      --pill-ink: #0b0f19;
+      --focus: #60a5fa;
+      --ring-track: rgba(248, 250, 252, 0.16);
+      --danger-soft: #3b1414;
+      --danger-text: #fecaca;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25), 0 6px 18px rgba(0, 0, 0, 0.18);
+      --shadow-md: 0 12px 30px rgba(0, 0, 0, 0.32);
+      --shadow-lg: 0 20px 55px rgba(0, 0, 0, 0.5);
+      background: var(--bg);
+    }
+    ::selection { background: var(--yellow); color: #17181c; }
+    .app { max-width: 820px; }
+    .topbar { margin-bottom: 16px; gap: 12px; }
+    .topbar-head { align-items: center; }
+    .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .brand-mark { width: 44px; height: 44px; border-radius: 15px; background: var(--ink); color: var(--bg); display: grid; place-items: center; flex-shrink: 0; box-shadow: var(--shadow-sm); }
+    .brand-mark svg { width: 23px; height: 23px; }
+    body.high-contrast .brand-mark { background: #facc15; color: #0b0f19; }
+    .brand-title { font-size: 1.38rem; letter-spacing: -0.03em; line-height: 1.12; }
+    .brand-sub { display: inline-flex; align-items: center; gap: 7px; margin-top: 3px; font-size: 0.78rem; font-weight: 550; color: var(--muted); max-width: min(68vw, 460px); }
+    .brand-sub::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.15); flex-shrink: 0; }
+    .icon-row { gap: 7px; }
+    .circle-btn { min-height: 40px; padding: 0 12px; gap: 6px; border-color: var(--border); background: var(--surface); font-size: 0.79rem; transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease; }
+    .circle-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+    .circle-btn:hover { background: var(--surface-2); border-color: var(--border-strong); transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+    .circle-btn:active { transform: translateY(0); }
+    .circle-btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+    .circle-btn[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+    .status-banner {
+      position: fixed;
+      top: auto;
+      bottom: calc(max(14px, env(safe-area-inset-bottom)) + 78px);
+      left: 50%;
+      transform: translate(-50%, 14px);
+      width: min(calc(100vw - 24px), 788px);
+      max-height: 42vh;
+      overflow-y: auto;
+      margin: 0;
+      z-index: 100;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 15px;
+      border-radius: 16px;
+      background: var(--pill);
+      color: var(--pill-ink);
+      border: 1px solid transparent;
+      box-shadow: var(--shadow-lg);
+      font-size: 0.84rem;
+      font-weight: 600;
+      line-height: 1.45;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      cursor: pointer;
+      transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+    }
+    .status-banner::before { content: ""; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: #4ade80; flex-shrink: 0; }
+    .status-banner.show { display: flex; opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 0); }
+    .status-banner.running { background: #dc2626; border-color: #b91c1c; color: #fff; font-weight: 700; }
+    .status-banner.running::before { background: #fff; animation: statusPulse 1.2s ease-in-out infinite; }
+    @keyframes statusPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.75); } }
+    .hero-card { position: relative; overflow: hidden; isolation: isolate; padding: 22px; margin-bottom: 16px; background: linear-gradient(135deg, var(--yellow), var(--yellow-2)); border-color: rgba(23, 24, 28, 0.1); box-shadow: var(--shadow-sm); }
+    .hero-card::after { content: ""; position: absolute; width: 220px; height: 220px; right: -75px; top: -95px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); z-index: -1; }
+    body.high-contrast .hero-card { border-color: var(--border); }
+    body.high-contrast .hero-card::after { background: rgba(255, 255, 255, 0.05); }
+    .hero-top { align-items: flex-start; }
+    .hero-eyebrow { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.68; }
+    .hero-num { font-size: clamp(2.7rem, 9vw, 3.5rem); line-height: 1; margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
+    .hero-caption { font-size: 0.86rem; font-weight: 700; }
+    .ring { --pct: 0; width: 78px; height: 78px; border: none; background: conic-gradient(var(--ink) calc(var(--pct) * 1%), var(--ring-track) 0); padding: 6px; position: relative; }
+    .ring-inner { width: 100%; height: 100%; border-radius: 50%; background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; }
+    .ring-inner span:first-child { font-size: 0.98rem; font-weight: 850; color: var(--ink); }
+    .ring-inner span:last-child { font-size: 0.58rem; font-weight: 700; color: var(--muted); margin-top: 2px; letter-spacing: 0.04em; text-transform: uppercase; }
+    .hero-metrics { margin-top: 18px; gap: 8px; }
+    .metric-pill { background: rgba(255, 253, 249, 0.72); border: 1px solid rgba(23, 24, 28, 0.07); border-radius: 15px; padding: 9px 8px; backdrop-filter: blur(4px); }
+    body.high-contrast .metric-pill { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.1); }
+    .metric-pill b { font-size: 1.12rem; font-variant-numeric: tabular-nums; line-height: 1.2; }
+    .metric-pill span { font-size: 0.68rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; margin-top: 2px; display: block; }
+    .bento-grid { gap: 12px; margin-bottom: 16px; }
+    .bento { min-height: 150px; padding: 18px; gap: 14px; border-color: rgba(23, 24, 28, 0.08); box-shadow: var(--shadow-sm); transition: transform 0.18s ease, box-shadow 0.18s ease; }
+    body.high-contrast .bento { border-color: var(--border); }
+    .bento:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .bento-head { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; }
+    .bento-icon { width: 31px; height: 31px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0; background: rgba(255, 253, 249, 0.58); color: var(--ink); }
+    .bento-icon svg { width: 16px; height: 16px; }
+    body.high-contrast .bento-icon { background: rgba(255, 255, 255, 0.08); }
+    .bento-title { margin: 0; font-size: 1rem; letter-spacing: -0.01em; }
+    .bento-desc { margin: 0; line-height: 1.45; }
+    .bento .btn { width: 100%; min-height: 42px; }
+    .btn { min-height: 44px; padding: 10px 16px; font-size: 0.84rem; transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease; }
+    .btn svg { width: 16px; height: 16px; }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(23, 24, 28, 0.16); }
+    .btn:active { transform: translateY(0); }
+    .btn:disabled { transform: none; box-shadow: none; }
+    .btn.soft { background: var(--surface); border-color: var(--border-strong); }
+    .btn.soft:hover { background: var(--surface-2); }
+    .btn.approve { background: var(--success); border-color: var(--success); }
+    .btn.reject { background: var(--danger); border-color: var(--danger); }
+    .btn.approve:disabled, .btn.reject:disabled { background: var(--surface-2); border-color: var(--border); color: var(--muted); }
+    body.high-contrast .btn.approve:disabled, body.high-contrast .btn.reject:disabled { background: var(--surface-2); border-color: var(--border); color: var(--muted); }
+    .card { padding: 18px; margin-bottom: 14px; box-shadow: var(--shadow-sm); }
+    .eyebrow { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+    .card-title { font-size: 1.04rem; letter-spacing: -0.01em; }
+    .card-head { align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+    .meta { line-height: 1.5; margin-bottom: 10px; }
+    .meta strong { color: var(--ink); }
+    .meta a { color: var(--focus); font-weight: 600; text-decoration: none; }
+    .meta a:hover { text-decoration: underline; }
+    .tag { font-size: 0.69rem; padding: 4px 9px; line-height: 1.25; }
+    .tag.ready { background: var(--mint); }
+    .tag.review { background: var(--peach); }
+    .tag.unverified { background: var(--lavender); }
+    .tag.subtle { background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); }
+    .tag.focus { background: var(--yellow); color: #17181c; }
+    body.high-contrast .tag.focus { background: #3a300d; color: #f8fafc; }
+    .badge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
+    .field { margin-bottom: 14px; }
+    .field > label, .field > .label { display: block; font-size: 0.8rem; font-weight: 750; margin-bottom: 6px; color: var(--ink); }
+    input[type="text"], input[type="number"], input[type="password"], select, textarea { min-height: 46px; border-radius: 14px; border-color: var(--border-strong); background: var(--surface); font-size: 0.92rem; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+    textarea { min-height: 92px; line-height: 1.45; }
+    input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.72; }
+    input:hover, select:hover, textarea:hover { border-color: var(--muted); }
+    input:focus, select:focus, textarea:focus { border-color: var(--focus); box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12); }
+    .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+    .field-grid .span-2 { grid-column: 1 / -1; }
+    .hint { font-size: 0.75rem; line-height: 1.45; color: var(--muted); margin-top: 6px; }
+    .chip-group { gap: 7px; }
+    .chip { min-height: 42px; padding: 8px 14px; font-size: 0.81rem; border-color: var(--border-strong); background: var(--surface); transition: transform 0.15s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease; }
+    .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+    .chip:hover { transform: translateY(-1px); }
+    .row { gap: 8px; }
+    .filter-card { padding: 16px; }
+    .filter-card .field:last-child { margin-bottom: 0; }
+    .search-wrap { position: relative; }
+    .search-wrap svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 17px; height: 17px; color: var(--muted); pointer-events: none; }
+    .search-wrap input { padding-left: 40px; }
+    .filter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .list-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 2px 10px; }
+    .result-count { font-size: 0.79rem; font-weight: 650; color: var(--muted); }
+    .link-btn { border: none; background: none; padding: 5px 2px; color: var(--focus); font: inherit; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+    .link-btn:hover { text-decoration: underline; }
+    .link-btn:disabled { color: var(--muted); opacity: 0.6; cursor: default; text-decoration: none; }
+    .lead-card { transition: transform 0.16s ease, box-shadow 0.16s ease; }
+    .lead-card:hover { box-shadow: var(--shadow-md); }
+    .phone-layer { background: var(--surface-2); border-radius: 16px; padding: 10px 12px; margin-bottom: 12px; gap: 8px; }
+    .phone-layer-head { font-size: 0.69rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+    .phone-row { gap: 8px; padding: 2px 0; }
+    .phone-num { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 0.87rem; }
+    .phone-badge { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px; font-size: 0.63rem; font-weight: 750; line-height: 1.5; white-space: nowrap; background: var(--lavender); color: var(--ink); }
+    .phone-badge.direct { background: var(--sage); }
+    .phone-badge.virtual { background: var(--lavender); }
+    .phone-badge.landline { background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
+    .phone-actions { gap: 6px; }
+    .btn.mini { min-height: 38px; padding: 6px 12px; font-size: 0.77rem; }
+    .evidence-box { background: var(--surface-2); border-radius: 16px; padding: 12px 14px; margin-bottom: 12px; font-size: 0.81rem; display: flex; flex-direction: column; gap: 10px; }
+    .evidence-item p { margin: 2px 0 0; white-space: pre-line; line-height: 1.5; overflow-wrap: anywhere; word-break: break-word; }
+    .evidence-label { display: block; font-size: 0.66rem; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+    .evidence-empty { color: var(--muted); font-style: italic; }
+    .evidence-reason { padding-top: 9px; border-top: 1px dashed var(--border-strong); font-size: 0.77rem; line-height: 1.45; color: var(--muted); }
+    .evidence-reason strong { color: var(--ink); }
+    .evidence-foot { padding-top: 9px; border-top: 1px dashed var(--border-strong); font-size: 0.69rem; color: var(--muted); line-height: 1.45; }
+    .evidence-foot code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.67rem; word-break: break-all; }
+    .spec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
+    .spec-item { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; }
+    .spec-item span { display: block; font-size: 0.64rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+    .spec-item strong { display: block; margin-top: 2px; font-size: 0.78rem; font-weight: 650; }
+    .decision-row { display: flex; gap: 8px; }
+    .decision-row .btn { flex: 1; }
+    .decision-note { font-size: 0.72rem; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+    .load-more-wrap { display: flex; justify-content: center; margin: 4px 0 10px; }
+    .empty-state { text-align: center; padding: 30px 18px; color: var(--muted); font-size: 0.86rem; }
+    .empty-state strong { display: block; font-size: 1rem; color: var(--ink); margin-bottom: 4px; }
+    .settings-intro { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; background: var(--peach); }
+    .settings-intro .meta { margin: 4px 0 0; }
+    .settings-card-head { margin-bottom: 14px; }
+    .settings-actions { margin-top: 4px; }
+    .settings-actions .btn { flex: 1 1 150px; }
+    .export-actions .btn { flex: 1 1 210px; }
+    .bottom-nav { bottom: max(14px, env(safe-area-inset-bottom)); padding: 7px; gap: 3px; border-radius: 24px; background: var(--pill); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: var(--shadow-lg); }
+    body.high-contrast .bottom-nav { border-color: rgba(0, 0, 0, 0.08); }
+    .nav-btn { min-height: 48px; min-width: 67px; padding: 6px 12px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 0.68rem; font-weight: 750; letter-spacing: 0.01em; transition: opacity 0.15s ease, background-color 0.15s ease, transform 0.15s ease; }
+    .nav-btn svg { width: 18px; height: 18px; }
+    .nav-btn:hover { opacity: 0.95; }
+    .nav-btn:active { transform: scale(0.97); }
+    .nav-btn[aria-selected="true"] { box-shadow: 0 5px 14px rgba(0, 0, 0, 0.16); }
+    .login-screen { max-width: 430px; padding-top: clamp(28px, 9vh, 72px); }
+    .auth-hero { background: linear-gradient(135deg, var(--yellow), var(--yellow-2)); padding: 24px; margin-bottom: 14px; }
+    .auth-hero .brand-title { font-size: 1.55rem; margin-top: 8px; }
+    .auth-card { padding: 20px; }
+    .form-error { display: none; background: var(--danger-soft); color: var(--danger-text); border: 1px solid rgba(220, 38, 38, 0.25); border-radius: 12px; padding: 9px 11px; font-size: 0.79rem; font-weight: 600; margin-bottom: 12px; line-height: 1.4; }
+    .form-error.show { display: block; }
+    .view.active { animation: fadeUp 0.2s ease; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    /* Decision dialog */
+    dialog.modal { border: none; padding: 0; margin: auto; background: transparent; color: var(--ink); width: min(calc(100vw - 24px), 460px); max-width: none; overflow: visible; }
+    dialog.modal::backdrop { background: rgba(10, 12, 18, 0.58); backdrop-filter: blur(4px); }
+    .modal-card { background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 24px; padding: 20px; box-shadow: var(--shadow-lg); max-height: min(88vh, 680px); overflow-y: auto; }
+    .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+    .modal-title { margin: 0; font-size: 1.22rem; font-weight: 850; letter-spacing: -0.02em; }
+    .icon-btn { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 1.25rem; line-height: 1; cursor: pointer; display: grid; place-items: center; flex-shrink: 0; }
+    .icon-btn:hover { background: var(--bg); }
+    .modal-company { margin: 0 0 10px; font-weight: 750; font-size: 0.95rem; line-height: 1.4; }
+    .modal-note { margin: 0 0 14px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; font-size: 0.77rem; line-height: 1.45; color: var(--muted); }
+    .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
+    .modal-actions .btn { flex: 1; }
+    @media (hover: hover) { .lead-card:hover { transform: translateY(-1px); } }
+    @media (max-width: 640px) {
+      .field-grid { grid-template-columns: 1fr; }
+      .field-grid .span-2 { grid-column: auto; }
+      .filter-grid { grid-template-columns: 1fr; }
+      .bento { min-height: 146px; padding: 15px; }
+      .bento-icon { width: 28px; height: 28px; border-radius: 9px; }
+    }
+    @media (max-width: 520px) {
+      body { padding: 14px 12px 106px; }
+      .brand-mark { width: 40px; height: 40px; border-radius: 13px; }
+      .brand-title { font-size: 1.25rem; }
+      .brand-sub { max-width: 58vw; font-size: 0.72rem; }
+      .circle-btn { padding: 0 10px; font-size: 0.74rem; }
+      .circle-btn svg { width: 14px; height: 14px; }
+      .hero-card { padding: 18px; }
+      .ring { width: 70px; height: 70px; padding: 5px; }
+      .ring-inner span:first-child { font-size: 0.9rem; }
+      .hero-metrics { grid-template-columns: repeat(2, 1fr); }
+      .bento-grid { gap: 10px; }
+      .bento { padding: 14px; min-height: 144px; }
+      .bento-head { gap: 7px; }
+      .bento-title { font-size: 0.93rem; }
+      .bento-desc { font-size: 0.76rem; }
+      .bento .btn { min-height: 40px; font-size: 0.8rem; }
+      .card { padding: 15px; }
+      .phone-row { flex-direction: column; align-items: stretch; }
+      .phone-actions { width: 100%; }
+      .phone-actions .btn { flex: 1; }
+      .nav-btn { min-width: 62px; padding: 6px 9px; }
+      .settings-intro { flex-direction: column; }
+      dialog.modal { margin: auto auto 0; width: 100%; }
+      .modal-card { border-radius: 24px 24px 0 0; padding: 20px 18px max(20px, env(safe-area-inset-bottom)); }
+      .modal-actions .btn { min-height: 46px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
 </head>
 <body>
-  <div id="loginGate" class="app" style="max-width:420px; padding-top:32px; display:none;">
-    <div class="hero-card" style="margin-bottom:16px;">
-      <div style="font-weight:700; font-size:0.85rem; opacity:0.8;">Shared Team Portal</div>
-      <h1 class="brand-title" style="margin-top:4px;">OEM Lead Studio</h1>
-      <div class="brand-sub">Sign in to view shared leads and run the pipeline.</div>
+  <div id="loginGate" class="app login-screen" style="display:none;">
+    <div class="hero-card auth-hero">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5.4c0 4.1 2.7 7.7 7 9.6 4.3-1.9 7-5.5 7-9.6V6l-7-3Z"/><path d="m9.2 12 1.9 1.9 3.7-4.1"/></svg>
+      </div>
+      <div class="eyebrow" style="margin-top:12px;">Shared Team Portal</div>
+      <h1 class="brand-title">OEM Lead Studio</h1>
+      <div class="meta" style="margin:4px 0 0;">Sign in to view shared leads and run the pipeline.</div>
     </div>
-    <form id="loginForm" class="card">
+    <form id="loginForm" class="card auth-card">
       <div class="field">
         <label for="loginUser">Username</label>
         <input id="loginUser" type="text" value="admin" autocomplete="username" required />
@@ -409,24 +713,41 @@
         <label for="loginPass">Password</label>
         <input id="loginPass" type="password" placeholder="Enter password" autocomplete="current-password" required />
       </div>
-      <div id="loginErr" class="meta" style="color:#dc2626; display:none;"></div>
-      <button class="btn" type="submit" style="width:100%;">Sign In</button>
+      <div id="loginErr" class="form-error" role="alert"></div>
+      <button id="loginSubmit" class="btn" type="submit" style="width:100%;">Sign In</button>
     </form>
   </div>
 
   <div id="mainApp" class="app" style="display:none;">
     <header class="topbar">
       <div class="topbar-head">
-        <div style="min-width:0;">
-          <h1 class="brand-title">OEM Lead Studio</h1>
-          <div class="brand-sub" id="modeBadge">Checking environment...</div>
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5.4c0 4.1 2.7 7.7 7 9.6 4.3-1.9 7-5.5 7-9.6V6l-7-3Z"/><path d="m9.2 12 1.9 1.9 3.7-4.1"/></svg>
+          </div>
+          <div style="min-width:0;">
+            <h1 class="brand-title">OEM Lead Studio</h1>
+            <div class="brand-sub" id="modeBadge">Checking environment...</div>
+          </div>
         </div>
       </div>
-      <div class="icon-row">
-        <button id="syncBtn" class="circle-btn" type="button" aria-label="Sync shared leads">Sync</button>
-        <button id="contrastBtn" class="circle-btn" type="button" aria-label="Toggle high contrast theme">Contrast</button>
-        <label class="circle-btn" for="csvFile" tabindex="0" role="button" aria-label="Open CSV file">Open CSV</label>
-        <button id="logoutBtn" class="circle-btn" type="button" aria-label="Sign out">Logout</button>
+      <div class="icon-row" role="group" aria-label="Workspace actions">
+        <button id="syncBtn" class="circle-btn" type="button" aria-label="Sync shared leads">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>
+          Sync
+        </button>
+        <button id="contrastBtn" class="circle-btn" type="button" aria-label="Toggle high contrast theme" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"/></svg>
+          Contrast
+        </button>
+        <button id="openCsvBtn" class="circle-btn" type="button" aria-label="Open CSV file">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4 4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+          Open CSV
+        </button>
+        <button id="logoutBtn" class="circle-btn" type="button" aria-label="Sign out">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/></svg>
+          Logout
+        </button>
         <input id="csvFile" type="file" accept=".csv" />
       </div>
     </header>
@@ -438,13 +759,15 @@
       <div class="hero-card">
         <div class="hero-top">
           <div>
-            <div style="font-weight:700; font-size:0.86rem; opacity:0.8;">Pipeline Overview</div>
+            <div class="hero-eyebrow">Pipeline Overview</div>
             <div class="hero-num" id="heroTotal">0</div>
-            <div style="font-size:0.86rem; font-weight:600;">Active Leads Loaded</div>
+            <div class="hero-caption">Active Leads Loaded</div>
           </div>
-          <div class="ring" aria-label="Phone coverage percentage">
-            <span id="ringPct" style="font-size:1.05rem; color:var(--ink);">0%</span>
-            <span>Phones</span>
+          <div class="ring" id="phoneRing" role="img" aria-label="Phone coverage percentage">
+            <div class="ring-inner">
+              <span id="ringPct">0%</span>
+              <span>Phones</span>
+            </div>
           </div>
         </div>
         <div class="hero-metrics">
@@ -458,7 +781,10 @@
       <div class="bento-grid">
         <div class="bento sage">
           <div>
-            <div class="bento-title">Run Pipeline</div>
+            <div class="bento-head">
+              <span class="bento-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m10 8.5 5 3.5-5 3.5v-7Z" fill="currentColor" stroke="none"/></svg></span>
+              <div class="bento-title">Run Pipeline</div>
+            </div>
             <div class="bento-desc" id="runSummaryText">Uses your saved flexible settings.</div>
           </div>
           <button id="runBtn" class="btn" type="button">Start Run</button>
@@ -466,7 +792,10 @@
 
         <div class="bento lavender">
           <div>
-            <div class="bento-title">Lead Explorer</div>
+            <div class="bento-head">
+              <span class="bento-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></span>
+              <div class="bento-title">Lead Explorer</div>
+            </div>
             <div class="bento-desc">Search, filter, and tap to Call or WhatsApp.</div>
           </div>
           <button class="btn soft" type="button" data-nav="leads">Open Leads</button>
@@ -474,15 +803,21 @@
 
         <div class="bento mint">
           <div>
-            <div class="bento-title">Human Audit</div>
-            <div class="bento-desc">Inspect evidence quotes and Approve or Reject.</div>
+            <div class="bento-head">
+              <span class="bento-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5.4c0 4.1 2.7 7.7 7 9.6 4.3-1.9 7-5.5 7-9.6V6l-7-3Z"/><path d="m9.2 12 1.9 1.9 3.7-4.1"/></svg></span>
+              <div class="bento-title">Human Audit</div>
+            </div>
+            <div class="bento-desc" id="auditSummaryText">Inspect evidence quotes and Approve or Reject.</div>
           </div>
           <button class="btn soft" type="button" data-nav="audit">Open Audit</button>
         </div>
 
         <div class="bento peach">
           <div>
-            <div class="bento-title">App Settings</div>
+            <div class="bento-head">
+              <span class="bento-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span>
+              <div class="bento-title">App Settings</div>
+            </div>
             <div class="bento-desc">Control sources, cities, limits, and export rules.</div>
           </div>
           <button class="btn soft" type="button" data-nav="settings">Configure</button>
@@ -491,11 +826,14 @@
 
       <div class="card">
         <div class="card-head">
-          <div class="card-title">Quick Export</div>
+          <div>
+            <div class="eyebrow">Download</div>
+            <div class="card-title">Quick Export</div>
+          </div>
           <span class="tag">Excel-Safe</span>
         </div>
-        <div class="meta">Download currently loaded leads with mobile numbers prioritized and protected from Excel scientific notation.</div>
-        <div class="row">
+        <div class="meta" id="exportSummary">Download currently loaded leads with mobile numbers prioritized and protected from Excel scientific notation.</div>
+        <div class="row export-actions">
           <button id="exportBtn" class="btn soft" type="button">Download Filtered CSV</button>
           <button id="exportDialerBtn" class="btn" type="button">Download Dialer CSV (2/Co)</button>
         </div>
@@ -504,18 +842,21 @@
 
     <!-- LEADS VIEW -->
     <section id="view-leads" class="view" role="tabpanel" aria-labelledby="tab-leads">
-      <div class="card">
+      <div class="card filter-card">
         <div class="field">
           <label for="searchBox">Search Leads</label>
-          <input id="searchBox" type="text" placeholder="Company, city, machine, phone, email..." />
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+            <input id="searchBox" type="text" placeholder="Company, city, machine, phone, email..." />
+          </div>
         </div>
-        <div class="row">
-          <select id="leadPhoneFilter" aria-label="Filter by phone requirement" style="flex:1;">
+        <div class="filter-grid">
+          <select id="leadPhoneFilter" aria-label="Filter by phone requirement">
             <option value="direct_mobile">Direct Mobile Only</option>
             <option value="phone">All Phone / WhatsApp</option>
             <option value="all">Show All Loaded</option>
           </select>
-          <select id="leadSourceFilter" aria-label="Filter by source" style="flex:1;">
+          <select id="leadSourceFilter" aria-label="Filter by source">
             <option value="">All Sources</option>
             <option value="pmmai">PMMAI</option>
             <option value="plastivision">Plastivision exhibitors</option>
@@ -524,38 +865,63 @@
           </select>
         </div>
       </div>
+      <div class="list-toolbar">
+        <span id="leadResultsCount" class="result-count" aria-live="polite">0 leads</span>
+        <button id="clearLeadFilters" class="link-btn" type="button">Clear filters</button>
+      </div>
       <div id="leadList"></div>
+      <div id="leadMore" class="load-more-wrap"></div>
     </section>
 
     <!-- AUDIT VIEW -->
     <section id="view-audit" class="view" role="tabpanel" aria-labelledby="tab-audit">
       <div class="card" style="background:var(--mint);">
+        <div class="eyebrow">Human Review</div>
         <div class="card-title">Flexible Human Audit</div>
-        <div class="meta" style="margin-bottom:8px;">Review evidence quotes and record Approve / Reject decisions. Works with local SQLite or loaded CSVs.</div>
-        <div class="row">
-          <select id="auditFilter" aria-label="Filter audit queue" style="flex:1;">
+        <div class="meta" style="margin-bottom:10px;">Review evidence quotes and record Approve / Reject decisions. Works with local SQLite or loaded CSVs.</div>
+        <div class="row" style="margin-bottom:0;">
+          <select id="auditFilter" aria-label="Filter audit queue" style="flex:1 1 190px;">
             <option value="all">All Candidates</option>
             <option value="ready_for_human">Ready for Human Review</option>
-            <option value="approved_for_outreach">Approved for Outreach</option>
             <option value="review_required">Review Required</option>
+            <option value="unverified">Unverified</option>
+            <option value="approved_for_outreach">Approved for Outreach</option>
             <option value="rejected">Rejected</option>
           </select>
-          <input id="auditSearch" type="text" placeholder="Filter by company..." style="flex:1;" />
+          <div class="search-wrap" style="flex:1 1 200px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+            <input id="auditSearch" type="text" placeholder="Search company, city, source..." />
+          </div>
         </div>
       </div>
+      <div class="list-toolbar">
+        <span id="auditResultsCount" class="result-count" aria-live="polite">0 candidates</span>
+        <button id="clearAuditFilters" class="link-btn" type="button">Clear filters</button>
+      </div>
       <div id="auditList"></div>
+      <div id="auditMore" class="load-more-wrap"></div>
     </section>
 
     <!-- SETTINGS VIEW -->
     <section id="view-settings" class="view" role="tabpanel" aria-labelledby="tab-settings">
-      <div class="card" style="background:var(--peach);">
-        <div class="card-title">Flexible App Settings</div>
-        <div class="meta" style="margin-bottom:0;">All pipeline controls are saved on this device and used when you tap Start Run.</div>
+      <div class="card settings-intro">
+        <div>
+          <div class="eyebrow">Configuration</div>
+          <div class="card-title">Flexible App Settings</div>
+          <div class="meta">All pipeline controls are saved on this device and used when you tap Start Run.</div>
+        </div>
+        <span class="tag">Saved on device</span>
       </div>
 
       <div class="card">
+        <div class="card-head settings-card-head">
+          <div>
+            <div class="eyebrow">Discovery</div>
+            <div class="card-title">Sources & search scope</div>
+          </div>
+        </div>
         <div class="field">
-          <label>Discovery Sources</label>
+          <div class="label">Discovery Sources</div>
           <div class="chip-group" role="group" aria-label="Discovery sources">
             <button type="button" class="chip src-chip" data-src="pmmai" aria-pressed="true">PMMAI</button>
             <button type="button" class="chip src-chip" data-src="plastivision" aria-pressed="true">Plastivision</button>
@@ -563,45 +929,49 @@
             <button type="button" class="chip src-chip" data-src="gmaps" aria-pressed="true">Google Maps (Local)</button>
           </div>
         </div>
-
-        <div class="field">
-          <label for="setMax">Max Companies (0 = Unlimited)</label>
-          <input id="setMax" type="number" min="0" value="150" />
+        <div class="field-grid">
+          <div class="field">
+            <label for="setMax">Max Companies (0 = Unlimited)</label>
+            <input id="setMax" type="number" min="0" value="150" />
+          </div>
+          <div class="field">
+            <label for="setGmapsPath">Google Maps Data Path (local PC)</label>
+            <input id="setGmapsPath" type="text" placeholder="Default: ~/gmapsdata" />
+          </div>
+          <div class="field span-2">
+            <label for="setCities">IndiaMART Cities (comma-separated)</label>
+            <input id="setCities" type="text" value="impcat,ahmedabad,mumbai,delhi,rajkot,pune,vadodara,vasai,thane,faridabad,noida,chennai,coimbatore,bengaluru,kolkata,hyderabad" />
+          </div>
+          <div class="field span-2">
+            <label for="setGmapsKeywords">Google Maps Search Query (GitHub Cloud)</label>
+            <input id="setGmapsKeywords" type="text" value="injection molding machine manufacturer India" />
+          </div>
         </div>
+      </div>
 
-        <div class="field">
-          <label for="setCities">IndiaMART Cities (comma-separated)</label>
-          <input id="setCities" type="text" value="impcat,ahmedabad,mumbai,delhi,rajkot,pune,vadodara,vasai,thane,faridabad,noida,chennai,coimbatore,bengaluru,kolkata,hyderabad" />
+      <div class="card">
+        <div class="card-head settings-card-head">
+          <div>
+            <div class="eyebrow">Workflow</div>
+            <div class="card-title">Review & outreach defaults</div>
+          </div>
         </div>
-
         <div class="field">
-          <label for="setGmapsPath">Google Maps Data Path (local PC)</label>
-          <input id="setGmapsPath" type="text" placeholder="Default: ~/gmapsdata" />
-        </div>
-
-        <div class="field">
-          <label for="setGmapsKeywords">Google Maps Search Query (GitHub Cloud)</label>
-          <input id="setGmapsKeywords" type="text" value="injection molding machine manufacturer India" />
-        </div>
-
-        <div class="field">
-          <label>Pipeline Toggles</label>
+          <div class="label">Pipeline Toggles</div>
           <div class="chip-group">
             <button id="togPhoneOnly" type="button" class="chip" aria-pressed="true">Require Phone in Export</button>
             <button id="togResolve" type="button" class="chip" aria-pressed="false">Resolve Missing Websites</button>
           </div>
         </div>
-
         <div class="field">
           <label for="setReviewer">Audit Reviewer Name</label>
-          <input id="setReviewer" type="text" placeholder="Your Name (required for Approve/Reject)" />
+          <input id="setReviewer" type="text" placeholder="Your Name (required for Approve/Reject)" autocomplete="name" />
+          <div class="hint">Recorded with every approval or rejection and bound to the evidence fingerprint.</div>
         </div>
-
         <div class="field">
           <label for="setWaTemplate">1-Tap WhatsApp Message Template</label>
           <textarea id="setWaTemplate" rows="3" placeholder="Use {company_name}, {contact_person}, {city}, {product}"></textarea>
         </div>
-
         <div class="field">
           <label for="setEmailSubject">1-Tap Email Subject Template</label>
           <input id="setEmailSubject" type="text" placeholder="Use {company_name}, {city}, {product}" />
@@ -609,11 +979,15 @@
       </div>
 
       <div class="card">
-        <div class="card-title" style="margin-bottom:8px;">GitHub Cloud Actions</div>
-        <div class="meta" style="margin-bottom:10px;">
-          GitHub tokens are kept strictly local (<code>OEM_GITHUB_TOKEN</code> in <code>.env</code>) and never entered in the browser UI.
+        <div class="card-head settings-card-head">
+          <div>
+            <div class="eyebrow">Cloud & actions</div>
+            <div class="card-title">Save settings & run from GitHub</div>
+          </div>
+          <span class="tag">GitHub Cloud</span>
         </div>
-        <div class="row">
+        <div class="meta">GitHub tokens are kept strictly local (<code>OEM_GITHUB_TOKEN</code> in <code>.env</code>) and never entered in the browser UI.</div>
+        <div class="row settings-actions">
           <button id="saveSettingsBtn" class="btn" type="button">Save All Settings</button>
           <button id="resetSettingsBtn" class="btn soft" type="button">Reset Defaults</button>
           <a class="btn soft" target="_blank" rel="noopener" href="https://github.com/Yug-the-pirate-king/oem-lead-engine/actions">Open GitHub Actions</a>
@@ -622,11 +996,50 @@
     </section>
   </div>
 
+  <dialog id="decisionDialog" class="modal" aria-labelledby="decisionTitle">
+    <form id="decisionForm" class="modal-card" novalidate>
+      <div class="modal-head">
+        <div>
+          <div class="eyebrow">Human Audit</div>
+          <h2 id="decisionTitle" class="modal-title">Review lead</h2>
+        </div>
+        <button id="decisionClose" class="icon-btn" type="button" aria-label="Close dialog">&times;</button>
+      </div>
+      <p id="decisionCompany" class="modal-company"></p>
+      <p id="decisionNote" class="modal-note"></p>
+      <div id="decisionError" class="form-error" role="alert"></div>
+      <div class="field">
+        <label for="decisionReviewer">Reviewer name</label>
+        <input id="decisionReviewer" type="text" autocomplete="name" placeholder="Your name (required)" />
+      </div>
+      <div class="field">
+        <label for="decisionNotes">Review notes (optional)</label>
+        <textarea id="decisionNotes" rows="3" placeholder="What did you verify?"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button id="decisionCancel" class="btn soft" type="button">Cancel</button>
+        <button id="decisionSubmit" class="btn" type="submit">Save decision</button>
+      </div>
+    </form>
+  </dialog>
+
   <nav class="bottom-nav" role="tablist" aria-label="Primary navigation">
-    <button id="tab-home" class="nav-btn" role="tab" aria-selected="true" data-nav="home">Home</button>
-    <button id="tab-leads" class="nav-btn" role="tab" aria-selected="false" data-nav="leads">Leads</button>
-    <button id="tab-audit" class="nav-btn" role="tab" aria-selected="false" data-nav="audit">Audit</button>
-    <button id="tab-settings" class="nav-btn" role="tab" aria-selected="false" data-nav="settings">Settings</button>
+    <button id="tab-home" class="nav-btn" role="tab" aria-selected="true" aria-controls="view-home" tabindex="0" data-nav="home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 10.5 8.5-7 8.5 7"/><path d="M5.5 9.5V20h13V9.5M9.5 20v-5.5h5V20"/></svg>
+      <span>Home</span>
+    </button>
+    <button id="tab-leads" class="nav-btn" role="tab" aria-selected="false" aria-controls="view-leads" tabindex="-1" data-nav="leads">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5.5a3 3 0 0 1 0 5.8M17.5 14.8c2 .7 3.5 2.4 3.5 5.2"/></svg>
+      <span>Leads</span>
+    </button>
+    <button id="tab-audit" class="nav-btn" role="tab" aria-selected="false" aria-controls="view-audit" tabindex="-1" data-nav="audit">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.4c0 4.1 2.7 7.7 7 9.6 4.3-1.9 7-5.5 7-9.6V6l-7-3Z"/><path d="m9.2 12 1.9 1.9 3.7-4.1"/></svg>
+      <span>Audit</span>
+    </button>
+    <button id="tab-settings" class="nav-btn" role="tab" aria-selected="false" aria-controls="view-settings" tabindex="-1" data-nav="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+      <span>Settings</span>
+    </button>
   </nav>
 
   <script>
@@ -647,6 +1060,12 @@
     let settings = loadSettings();
     let allLeads = [];
     let isLocalMode = false;
+    let statusHideTimer = null;
+    let decisionContext = null;
+    let decisionBusy = false;
+    let leadLimit = 36;
+    let auditLimit = 36;
+    const PAGE_SIZE = 36;
 
     const $ = (id) => document.getElementById(id);
 
@@ -662,20 +1081,114 @@
     function saveSettings() {
       localStorage.setItem("ole_settings_v2", JSON.stringify(settings));
       applySettingsToUI();
+      renderStats();
       showStatus("Settings saved on this device.");
     }
 
     function showStatus(msg, isRunning = false) {
       const el = $("statusBanner");
-      el.textContent = msg;
+      if (statusHideTimer) {
+        clearTimeout(statusHideTimer);
+        statusHideTimer = null;
+      }
+      el.textContent = msg || "";
       el.classList.toggle("show", Boolean(msg));
       el.classList.toggle("running", Boolean(isRunning));
+      if (msg && !isRunning) {
+        statusHideTimer = setTimeout(() => {
+          el.classList.remove("show", "running");
+          statusHideTimer = null;
+        }, 7000);
+      }
+    }
+
+    function dismissStatus() {
+      const el = $("statusBanner");
+      if (!el || el.classList.contains("running")) return;
+      if (statusHideTimer) {
+        clearTimeout(statusHideTimer);
+        statusHideTimer = null;
+      }
+      el.classList.remove("show", "running");
     }
 
     function escapeHtml(s) {
       return String(s || "").replace(/[&<>"']/g, c => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[c]));
+    }
+
+    function safeUrl(raw) {
+      const value = String(raw || "").trim();
+      if (!value) return "";
+      try {
+        const parsed = new URL(value);
+        if (parsed.protocol === "http:" || parsed.protocol === "https:") return parsed.href;
+        return "";
+      } catch {
+        if (/^[\w.-]+\.[a-z]{2,}(?:[/:?#].*)?$/i.test(value)) {
+          try {
+            const parsed = new URL("https://" + value);
+            if (parsed.protocol === "https:") return parsed.href;
+          } catch {}
+        }
+        return "";
+      }
+    }
+
+    function leadNumbers(l) {
+      const raw = `${l.phones || ""};${l.whatsapp || ""}`;
+      return Array.from(new Set(raw.split(";").map(s => s.trim()).filter(Boolean)))
+        .filter(n => !/^\+916[6-9]\d{8}$/.test(n));
+    }
+
+    function hasDirectMobile(l) {
+      return leadNumbers(l).some(n => classifyPhone(n) === "direct_mobile");
+    }
+
+    function formatSpecs(raw) {
+      if (!raw || raw === "{}") return "";
+      let data;
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        return `<div class="evidence-item"><span class="evidence-label">Technical specs (hint only)</span><p>${escapeHtml(raw)}</p></div>`;
+      }
+      if (!data || typeof data !== "object") return "";
+      const entries = Object.entries(data).filter(([, value]) => {
+        if (Array.isArray(value)) return value.length > 0;
+        return value !== null && value !== undefined && String(value).trim() !== "";
+      });
+      if (!entries.length) return "";
+      const items = entries.map(([key, value]) => {
+        const label = key.replace(/_/g, " ").replace(/\b\w/g, ch => ch.toUpperCase());
+        const text = Array.isArray(value)
+          ? value.join(" · ")
+          : typeof value === "object"
+            ? JSON.stringify(value)
+            : String(value);
+        return `<div class="spec-item"><span>${escapeHtml(label)}</span><strong>${escapeHtml(text)}</strong></div>`;
+      }).join("");
+      return `<div class="evidence-item"><span class="evidence-label">Technical specs (hint only)</span><div class="spec-grid">${items}</div></div>`;
+    }
+
+    function statusClass(status) {
+      if (status === "approved_for_outreach") return "approved";
+      if (status === "rejected") return "rejected";
+      if (status === "ready_for_human") return "ready";
+      if (status === "review_required") return "review";
+      return "unverified";
+    }
+
+    function statusLabel(status) {
+      const labels = {
+        ready_for_human: "Ready for human",
+        review_required: "Review required",
+        approved_for_outreach: "Approved for outreach",
+        rejected: "Rejected",
+        unverified: "Unverified",
+      };
+      return labels[status] || String(status || "unverified").replace(/_/g, " ");
     }
 
     function cleanExcelPhone(raw) {
@@ -715,16 +1228,28 @@
     }
 
     function switchView(name) {
+      const view = $("view-" + name);
+      if (!view) return;
       document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
-      $("view-" + name).classList.add("active");
+      view.classList.add("active");
       document.querySelectorAll(".nav-btn").forEach(b => {
-        b.setAttribute("aria-selected", b.dataset.nav === name ? "true" : "false");
+        const selected = b.dataset.nav === name;
+        b.setAttribute("aria-selected", selected ? "true" : "false");
+        b.tabIndex = selected ? 0 : -1;
       });
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (name === "leads") renderLeads();
+      if (name === "audit") renderAudit();
+      if (name === "home") renderStats();
+      const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
     }
 
     function applySettingsToUI() {
       document.body.classList.toggle("high-contrast", Boolean(settings.high_contrast));
+      const contrastBtn = $("contrastBtn");
+      if (contrastBtn) contrastBtn.setAttribute("aria-pressed", settings.high_contrast ? "true" : "false");
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta) themeMeta.setAttribute("content", settings.high_contrast ? "#0b0f19" : "#f5f2eb");
       document.querySelectorAll(".src-chip").forEach(chip => {
         chip.setAttribute("aria-pressed", settings.sources.includes(chip.dataset.src) ? "true" : "false");
       });
@@ -738,8 +1263,11 @@
       $("setWaTemplate").value = settings.wa_template || DEFAULT_SETTINGS.wa_template;
       $("setEmailSubject").value = settings.email_subject || DEFAULT_SETTINGS.email_subject;
       $("leadPhoneFilter").value = settings.require_phone ? "phone" : "all";
+      const sources = Array.isArray(settings.sources) ? settings.sources : [];
       const limitLabel = Number(settings.max_companies) === 0 ? "Unlimited" : settings.max_companies;
-      $("runSummaryText").textContent = `Sources: ${settings.sources.join(", ")} · Limit: ${limitLabel}`;
+      $("runSummaryText").textContent = sources.length
+        ? `Sources: ${sources.join(", ")} · Limit: ${limitLabel}`
+        : `No sources selected · Limit: ${limitLabel}`;
     }
 
     function readSettingsFromUI() {
@@ -760,18 +1288,42 @@
 
     function renderStats() {
       const total = allLeads.length;
-      const withPhone = allLeads.filter(l => l.phones || l.whatsapp).length;
-      const withWa = allLeads.filter(l => l.whatsapp).length;
-      const withEmail = allLeads.filter(l => l.emails).length;
+      const withPhone = allLeads.filter(l => leadNumbers(l).length > 0).length;
+      const withWa = allLeads.filter(l => (l.whatsapp || "").split(";").some(s => s.trim())).length;
+      const withEmail = allLeads.filter(l => (l.emails || "").trim()).length;
       const approved = allLeads.filter(l => l.workflow_status === "approved_for_outreach").length;
+      const ready = allLeads.filter(l => l.workflow_status === "ready_for_human").length;
+      const needReview = allLeads.filter(l => l.workflow_status === "review_required").length;
       const pct = total ? Math.round((withPhone / total) * 100) : 0;
 
       $("heroTotal").textContent = total;
       $("ringPct").textContent = pct + "%";
+      const ring = $("phoneRing");
+      if (ring) {
+        ring.style.setProperty("--pct", String(pct));
+        ring.setAttribute("aria-label", `Phone coverage ${pct}% (${withPhone} of ${total} leads)`);
+      }
       $("stPhone").textContent = withPhone;
       $("stWa").textContent = withWa;
       $("stEmail").textContent = withEmail;
       $("stApproved").textContent = approved;
+      const auditSummary = $("auditSummaryText");
+      if (auditSummary) {
+        auditSummary.textContent = total
+          ? `${ready} ready for human review · ${needReview} need review. Inspect quotes and decide.`
+          : "Inspect evidence quotes and Approve or Reject.";
+      }
+      const exportable = settings.require_phone
+        ? allLeads.filter(l => leadNumbers(l).length > 0).length
+        : total;
+      const exportSummary = $("exportSummary");
+      if (exportSummary) {
+        exportSummary.textContent = total
+          ? `${exportable} of ${total} loaded leads included (${settings.require_phone ? "phone required" : "all loaded leads"}). Mobile numbers are prioritized and protected from Excel scientific notation.`
+          : "Load a CSV or run the pipeline to enable exports. Mobile numbers are prioritized and protected from Excel scientific notation.";
+      }
+      $("exportBtn").disabled = !total;
+      $("exportDialerBtn").disabled = !total;
     }
 
     function buildOutreachText(template, l) {
@@ -801,21 +1353,17 @@
     }
 
     function renderPhoneLayer(l) {
-      const rawPhones = (l.phones || "").split(";").map(s => s.trim()).filter(Boolean);
-      const rawWa = (l.whatsapp || "").split(";").map(s => s.trim()).filter(Boolean);
-      const allNums = Array.from(new Set([...rawPhones, ...rawWa]))
-        .filter(n => !/^\+916[6-9]\d{8}$/.test(n))
-        .sort((a, b) => {
-          const rank = t => (t === "direct_mobile" ? 0 : t === "virtual_pns" ? 1 : 2);
-          return rank(classifyPhone(a)) - rank(classifyPhone(b));
-        });
+      const allNums = leadNumbers(l).sort((a, b) => {
+        const rank = t => (t === "direct_mobile" ? 0 : t === "virtual_pns" ? 1 : 2);
+        return rank(classifyPhone(a)) - rank(classifyPhone(b));
+      });
       if (!allNums.length) return "";
       const waMsg = encodeURIComponent(buildOutreachText(settings.wa_template || DEFAULT_SETTINGS.wa_template, l));
       const badgeFor = (ptype) => ptype === "direct_mobile"
-        ? '<span class="tag approved" style="font-size:0.68rem;">Direct</span>'
+        ? '<span class="phone-badge direct">Direct</span>'
         : ptype === "virtual_pns"
-          ? '<span class="tag" style="font-size:0.68rem;">Virtual PNS</span>'
-          : '<span class="tag" style="font-size:0.68rem;">Landline</span>';
+          ? '<span class="phone-badge virtual">Virtual PNS</span>'
+          : '<span class="phone-badge landline">Landline</span>';
       if (allNums.length === 1) {
         const num = allNums[0];
         const ptype = classifyPhone(num);
@@ -834,7 +1382,7 @@
       }
       return `
         <div class="phone-layer">
-          <div style="font-size:0.76rem; font-weight:700; color:var(--muted);">${allNums.length} Numbers — Direct Mobiles first:</div>
+          <div class="phone-layer-head">${allNums.length} Numbers · Direct mobiles first</div>
           ${allNums.map((num, idx) => {
             const ptype = classifyPhone(num);
             const waDigits = num.replace(/\D/g, "");
@@ -857,16 +1405,16 @@
       const phoneFilter = $("leadPhoneFilter").value;
       const srcFilter = $("leadSourceFilter").value;
       const filtered = allLeads.filter(l => {
-        const nums = `${l.phones || ""};${l.whatsapp || ""}`.split(";").map(s => s.trim()).filter(Boolean);
+        const nums = leadNumbers(l);
         if (phoneFilter === "direct_mobile" && !nums.some(n => classifyPhone(n) === "direct_mobile")) return false;
         if (phoneFilter === "phone" && !nums.length) return false;
         if (srcFilter && !(l.source || "").toLowerCase().includes(srcFilter)) return false;
         if (!q) return true;
-        return [l.company_name, l.city, l.product, l.contact_person, l.phones, l.emails, l.source]
+        return [l.company_name, l.city, l.product, l.contact_person, l.phones, l.whatsapp, l.emails, l.source, l.website, l.qualification_status, l.workflow_status]
           .some(v => (v || "").toLowerCase().includes(q));
       }).sort((a, b) => {
-        const aDirect = `${a.phones || ""};${a.whatsapp || ""}`.split(";").some(n => classifyPhone(n.trim()) === "direct_mobile") ? 0 : 1;
-        const bDirect = `${b.phones || ""};${b.whatsapp || ""}`.split(";").some(n => classifyPhone(n.trim()) === "direct_mobile") ? 0 : 1;
+        const aDirect = hasDirectMobile(a) ? 0 : 1;
+        const bDirect = hasDirectMobile(b) ? 0 : 1;
         if (aDirect !== bDirect) return aDirect - bDirect;
         const aMnc = isGiantMnc(a.company_name) ? 1 : 0;
         const bMnc = isGiantMnc(b.company_name) ? 1 : 0;
@@ -874,80 +1422,206 @@
         return (a.company_name || "").localeCompare(b.company_name || "");
       });
 
-      $("leadList").innerHTML = filtered.slice(0, 200).map(l => {
+      const visible = filtered.slice(0, leadLimit);
+      const countText = !allLeads.length
+        ? "0 leads loaded"
+        : filtered.length === allLeads.length
+          ? `Showing ${visible.length} of ${filtered.length} leads`
+          : `Showing ${visible.length} of ${filtered.length} matching (${allLeads.length} loaded)`;
+      $("leadResultsCount").textContent = countText;
+      $("clearLeadFilters").disabled = !(q || srcFilter || phoneFilter !== "all");
+
+      $("leadList").innerHTML = visible.map(l => {
         const firstEmail = (l.emails || "").split(";")[0].trim();
         const emailSubj = encodeURIComponent(buildOutreachText(settings.email_subject || DEFAULT_SETTINGS.email_subject, l));
         const emailBody = encodeURIComponent(buildOutreachText(settings.wa_template || DEFAULT_SETTINGS.wa_template, l));
+        const website = safeUrl(l.website);
+        const wf = l.workflow_status || "unverified";
+        const focus = l.application_focus === "injection_moulding";
+        const sourceTier = l.source_tier ? String(l.source_tier).replace(/_/g, " ") : "";
         return `
-          <article class="card">
+          <article class="card lead-card">
             <div class="card-head">
-              <div class="card-title">${escapeHtml(l.company_name)}</div>
+              <div class="card-title">${escapeHtml(l.company_name || "Unnamed company")}</div>
               <span class="tag">${escapeHtml(l.city || "India")}</span>
             </div>
             <div class="meta">
-              ${escapeHtml(l.product || l.source || "")}
-              ${l.contact_person ? `<br/>Contact: <strong>${escapeHtml(l.contact_person)}</strong>` : ""}
-              ${l.emails ? `<br/>Email: ${escapeHtml(l.emails)}` : ""}
+              ${l.product ? escapeHtml(l.product) : ""}
+              ${l.contact_person ? `${l.product ? "<br/>" : ""}Contact: <strong>${escapeHtml(l.contact_person)}</strong>` : ""}
+              ${l.emails ? `${(l.product || l.contact_person) ? "<br/>" : ""}Email: ${escapeHtml(l.emails)}` : ""}
+            </div>
+            <div class="badge-row">
+              ${l.source ? `<span class="tag subtle">${escapeHtml(l.source)}</span>` : ""}
+              <span class="tag ${statusClass(wf)}">${escapeHtml(statusLabel(wf))}</span>
+              ${focus ? '<span class="tag focus">Injection moulding</span>' : ""}
+              ${sourceTier ? `<span class="tag subtle">${escapeHtml(sourceTier)}</span>` : ""}
             </div>
             ${renderPhoneLayer(l)}
             <div class="row">
               ${firstEmail ? `<a class="btn soft" href="mailto:${encodeURIComponent(firstEmail)}?subject=${emailSubj}&body=${emailBody}">Email</a>` : ""}
-              ${l.website ? `<a class="btn soft" target="_blank" rel="noopener" href="${escapeHtml(l.website)}">Website</a>` : ""}
+              ${website ? `<a class="btn soft" target="_blank" rel="noopener" href="${escapeHtml(website)}">Website</a>` : ""}
             </div>
           </article>
         `;
-      }).join("") || '<div class="card">No matching leads. Load a CSV or run the pipeline from Home.</div>';
+      }).join("") || (allLeads.length
+        ? '<div class="card empty-state"><strong>No matching leads</strong>Try a broader search or clear the filters.</div>'
+        : '<div class="card empty-state"><strong>No leads loaded</strong>Load a CSV or run the pipeline from Home.</div>');
+
+      $("leadMore").innerHTML = filtered.length > visible.length
+        ? `<button class="btn soft" type="button" data-load-more="leads">Show ${Math.min(PAGE_SIZE, filtered.length - visible.length)} more leads</button>`
+        : "";
     }
 
     function renderAudit() {
       const statusFilter = $("auditFilter").value;
       const q = $("auditSearch").value.trim().toLowerCase();
+      const priority = { ready_for_human: 0, review_required: 1, unverified: 2, approved_for_outreach: 3, rejected: 4 };
       const filtered = allLeads.filter(l => {
-        if (statusFilter !== "all" && (l.workflow_status || "unverified") !== statusFilter) return false;
+        const wf = l.workflow_status || "unverified";
+        if (statusFilter !== "all" && wf !== statusFilter) return false;
         if (!q) return true;
-        return (l.company_name || "").toLowerCase().includes(q);
+        return [l.company_name, l.city, l.product, l.contact_person, l.source, l.application_focus, l.qualification_status, l.workflow_status]
+          .some(v => (v || "").toLowerCase().includes(q));
+      }).sort((a, b) => {
+        const pa = priority[a.workflow_status || "unverified"] ?? 9;
+        const pb = priority[b.workflow_status || "unverified"] ?? 9;
+        if (pa !== pb) return pa - pb;
+        return (a.company_name || "").localeCompare(b.company_name || "");
       });
 
-      $("auditList").innerHTML = filtered.slice(0, 100).map((l, idx) => {
+      const visible = filtered.slice(0, auditLimit);
+      const countText = !allLeads.length
+        ? "0 candidates loaded"
+        : filtered.length === allLeads.length
+          ? `Showing ${visible.length} of ${filtered.length} candidates`
+          : `Showing ${visible.length} of ${filtered.length} matching (${allLeads.length} loaded)`;
+      $("auditResultsCount").textContent = countText;
+      $("clearAuditFilters").disabled = !(q || statusFilter !== "all");
+
+      $("auditList").innerHTML = visible.map(l => {
         const wf = l.workflow_status || "unverified";
-        const tagCls = wf === "approved_for_outreach" ? "approved" : wf === "rejected" ? "rejected" : wf === "ready_for_human" ? "ready" : "";
+        const qs = l.qualification_status || "unverified";
+        const canApprove = wf === "ready_for_human";
+        const canReject = wf !== "rejected";
+        const website = safeUrl(l.website);
+        const sourceUrl = safeUrl(l.source_url || l.profile_url);
+        const specsHtml = formatSpecs(l.technical_specs);
+        const evidenceHtml = value => value
+          ? `<p>${escapeHtml(value)}</p>`
+          : '<p class="evidence-empty">No verified evidence captured.</p>';
+        const reviewSummary = [
+          l.human_decision ? `Decision: ${l.human_decision}` : "",
+          l.reviewed_by ? `by ${l.reviewed_by}` : "",
+          l.reviewed_at ? `on ${String(l.reviewed_at).slice(0, 10)}` : "",
+        ].filter(Boolean).join(" ");
         return `
-          <article class="card">
+          <article class="card lead-card">
             <div class="card-head">
-              <div class="card-title">${escapeHtml(l.company_name)}</div>
-              <span class="tag ${tagCls}">${escapeHtml(wf)}</span>
+              <div class="card-title">${escapeHtml(l.company_name || "Unnamed company")}</div>
+              <span class="tag ${statusClass(wf)}">${escapeHtml(statusLabel(wf))}</span>
             </div>
             <div class="meta">
-              Status: <strong>${escapeHtml(l.qualification_status || "unverified")}</strong> · Source: ${escapeHtml(l.source || "-")}${l.source_tier ? ` (${escapeHtml(l.source_tier)})` : ""}
+              Qualification: <strong>${escapeHtml(qs)}</strong>${l.application_focus === "injection_moulding" ? ' · <span class="tag focus">Injection moulding</span>' : ""}
+              ${l.source ? `<br/>Source: ${escapeHtml(l.source)}${l.source_tier ? ` <span class="tag subtle">${escapeHtml(String(l.source_tier).replace(/_/g, " "))}</span>` : ""}` : ""}
+              ${l.city ? `<br/>City: ${escapeHtml(l.city)}` : ""}
               ${l.contact_person ? `<br/>Contact: <strong>${escapeHtml(l.contact_person)}</strong>` : ""}
-              ${l.website ? `<br/>Website: <a href="${escapeHtml(l.website)}" target="_blank" rel="noopener">${escapeHtml(l.website)}</a>` : ""}
+              ${website ? `<br/>Website: <a href="${escapeHtml(website)}" target="_blank" rel="noopener">${escapeHtml(website)}</a>` : ""}
+              ${!website && sourceUrl ? `<br/>Listing: <a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener">View source page</a>` : ""}
+              ${reviewSummary ? `<br/>Review: <strong>${escapeHtml(reviewSummary)}</strong>` : ""}
             </div>
             ${renderPhoneLayer(l)}
             <div class="evidence-box">
-              <strong>OEM Evidence:</strong> ${escapeHtml(l.oem_evidence || "None")}<br/>
-              <strong>Fit Evidence:</strong> ${escapeHtml(l.fit_evidence || "None")}<br/>
-              <strong>Focus:</strong> ${escapeHtml(l.focus_evidence || l.evidence || "None")}
-              ${l.technical_specs && l.technical_specs !== "{}" ? `<br/><strong>Technical specs (hint only):</strong> ${escapeHtml(l.technical_specs)}` : ""}
+              <div class="evidence-item"><span class="evidence-label">OEM evidence</span>${evidenceHtml(l.oem_evidence)}</div>
+              <div class="evidence-item"><span class="evidence-label">Catalogue-fit evidence</span>${evidenceHtml(l.fit_evidence)}</div>
+              <div class="evidence-item"><span class="evidence-label">Injection focus evidence</span>${evidenceHtml(l.focus_evidence || l.evidence)}</div>
+              ${specsHtml}
+              ${l.qualification_reason ? `<div class="evidence-reason"><strong>Assessment:</strong> ${escapeHtml(l.qualification_reason)}</div>` : ""}
+              ${l.evidence_fingerprint ? `<div class="evidence-foot">Evidence fingerprint: <code>${escapeHtml(l.evidence_fingerprint)}</code></div>` : ""}
             </div>
-            <div class="row">
-              <button class="btn approve" type="button" onclick="handleDecision(${idx}, 'approved', '${escapeHtml(l.company_name).replace(/'/g, "\\'")}')">Approve</button>
-              <button class="btn reject" type="button" onclick="handleDecision(${idx}, 'rejected', '${escapeHtml(l.company_name).replace(/'/g, "\\'")}')">Reject</button>
+            <div class="decision-row">
+              <button class="btn approve" type="button" data-decision="approved" data-company="${escapeHtml(l.company_name)}" ${canApprove ? "" : 'disabled title="Approval requires verified evidence in ready-for-human status."'}>${wf === "approved_for_outreach" ? "Approved" : "Approve"}</button>
+              <button class="btn reject" type="button" data-decision="rejected" data-company="${escapeHtml(l.company_name)}" ${canReject ? "" : "disabled"}>${wf === "rejected" ? "Rejected" : "Reject"}</button>
             </div>
+            ${!canApprove && wf !== "approved_for_outreach" ? '<div class="decision-note">Approval unlocks only when verified evidence reaches <strong>Ready for human</strong>. Rejections can be recorded at any time.</div>' : ""}
           </article>
         `;
-      }).join("") || '<div class="card">No candidates match this audit filter.</div>';
+      }).join("") || (allLeads.length
+        ? '<div class="card empty-state"><strong>No candidates match</strong>Try a different status filter or search.</div>'
+        : '<div class="card empty-state"><strong>No candidates loaded</strong>Run the pipeline or open a CSV to begin the audit.</div>');
+
+      $("auditMore").innerHTML = filtered.length > visible.length
+        ? `<button class="btn soft" type="button" data-load-more="audit">Show ${Math.min(PAGE_SIZE, filtered.length - visible.length)} more candidates</button>`
+        : "";
     }
 
-    async function handleDecision(_idx, decision, companyName) {
-      const reviewer = settings.reviewer || prompt("Enter reviewer name for audit log:");
-      if (!reviewer) return;
-      settings.reviewer = reviewer;
-      localStorage.setItem("ole_settings_v2", JSON.stringify(settings));
-      $("setReviewer").value = reviewer;
+    function openDecision(companyName, decision) {
+      const lead = allLeads.find(l => l.company_name === companyName);
+      if (!lead) {
+        showStatus("That lead is no longer available. Refresh the list and try again.");
+        return;
+      }
+      const dialog = $("decisionDialog");
+      if (typeof dialog.showModal !== "function") {
+        showStatus("This browser cannot open the review dialog. Please use a current browser.");
+        return;
+      }
+      decisionContext = { companyName, decision };
+      const isApprove = decision === "approved";
+      $("decisionTitle").textContent = isApprove ? "Approve for outreach" : "Reject candidate";
+      $("decisionCompany").textContent = lead.company_name || companyName;
+      $("decisionNote").textContent = isApprove
+        ? "This records a named human approval tied to the current verified evidence. Only approved leads appear in final outreach exports."
+        : "This records a named human rejection and appends an audit event. Automated evidence stays available for reference.";
+      const submit = $("decisionSubmit");
+      submit.textContent = isApprove ? "Approve lead" : "Reject lead";
+      submit.classList.toggle("approve", isApprove);
+      submit.classList.toggle("reject", !isApprove);
+      submit.disabled = false;
+      $("decisionReviewer").value = settings.reviewer || "";
+      $("decisionNotes").value = "";
+      $("decisionError").textContent = "";
+      $("decisionError").classList.remove("show");
+      dialog.showModal();
+      setTimeout(() => {
+        $(settings.reviewer ? "decisionNotes" : "decisionReviewer").focus();
+      }, 0);
+    }
 
-      const notes = prompt(`Optional notes for ${decision} (${companyName}):`) || "";
-      if (isLocalMode) {
-        try {
+    function closeDecision(force = false) {
+      if (decisionBusy && !force) return;
+      const dialog = $("decisionDialog");
+      if (dialog && dialog.open && typeof dialog.close === "function") dialog.close();
+      decisionContext = null;
+      decisionBusy = false;
+      const errorEl = $("decisionError");
+      if (errorEl) {
+        errorEl.textContent = "";
+        errorEl.classList.remove("show");
+      }
+    }
+
+    async function submitDecision(event) {
+      event.preventDefault();
+      if (!decisionContext) return;
+      const reviewer = $("decisionReviewer").value.trim();
+      const notes = $("decisionNotes").value.trim();
+      const errorEl = $("decisionError");
+      const submitBtn = $("decisionSubmit");
+      if (!reviewer) {
+        errorEl.textContent = "Enter your name before saving a decision.";
+        errorEl.classList.add("show");
+        $("decisionReviewer").focus();
+        return;
+      }
+      errorEl.classList.remove("show");
+      errorEl.textContent = "";
+      decisionBusy = true;
+      const originalLabel = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.textContent = decisionContext.decision === "approved" ? "Approving..." : "Rejecting...";
+      const { companyName, decision } = decisionContext;
+      try {
+        if (isLocalMode) {
           const res = await fetch("/api/review", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -959,26 +1633,44 @@
               include_no_phone: !settings.require_phone,
             }),
           });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.message || "Review failed");
+          let data = {};
+          try { data = await res.json(); } catch {}
+          if (!res.ok || data.ok === false) throw new Error(data.message || `Review failed (HTTP ${res.status})`);
+          settings.reviewer = reviewer;
+          localStorage.setItem("ole_settings_v2", JSON.stringify(settings));
+          $("setReviewer").value = reviewer;
+          decisionBusy = false;
+          closeDecision(true);
           showStatus(`Saved ${decision} for ${companyName}.`);
           await tryLoadLocalLeads();
           return;
-        } catch (err) {
-          showStatus("Audit error: " + err.message);
-          return;
         }
-      }
 
-      const target = allLeads.find(l => l.company_name === companyName);
-      if (target) {
+        const target = allLeads.find(l => l.company_name === companyName);
+        if (!target) throw new Error("Lead not found in loaded data.");
         target.human_decision = decision;
         target.workflow_status = decision === "approved" ? "approved_for_outreach" : "rejected";
+        if (decision === "rejected") target.qualification_status = "rejected";
         target.reviewed_by = reviewer;
         target.review_notes = notes;
+        target.reviewed_at = new Date().toISOString().slice(0, 19).replace("T", " ");
+        settings.reviewer = reviewer;
+        localStorage.setItem("ole_settings_v2", JSON.stringify(settings));
+        $("setReviewer").value = reviewer;
+        decisionBusy = false;
+        closeDecision(true);
         renderStats();
         renderAudit();
+        renderLeads();
         showStatus(`Marked ${companyName} as ${decision} in browser. Use Quick Export to save CSV.`);
+      } catch (err) {
+        decisionBusy = false;
+        errorEl.textContent = err && err.message ? err.message : String(err);
+        errorEl.classList.add("show");
+      } finally {
+        decisionBusy = false;
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalLabel;
       }
     }
 
@@ -987,7 +1679,11 @@
         showStatus("Load a CSV or local leads first.");
         return;
       }
-      const rows = settings.require_phone ? allLeads.filter(l => l.phones || l.whatsapp) : allLeads;
+      const rows = settings.require_phone ? allLeads.filter(l => leadNumbers(l).length > 0) : allLeads;
+      if (!rows.length) {
+        showStatus("No loaded leads match the current phone requirement.");
+        return;
+      }
       const cols = Object.keys(rows[0] || allLeads[0]);
       const csvLines = [
         cols.join(","),
@@ -1004,14 +1700,21 @@
       a.download = "oem_leads_export.csv";
       a.click();
       URL.revokeObjectURL(url);
-      showStatus(`Exported ${rows.length} leads.`);
+      showStatus(`Exported ${rows.length} lead${rows.length === 1 ? "" : "s"}.`);
+    }
+
+    function setRunBusy(isBusy) {
+      const btn = $("runBtn");
+      btn.disabled = Boolean(isBusy);
+      btn.textContent = isBusy ? "Running..." : "Start Run";
+      btn.setAttribute("aria-busy", isBusy ? "true" : "false");
     }
 
     async function runPipeline() {
-      const btn = $("runBtn");
-      btn.disabled = true;
+      if ($("runBtn").disabled) return;
       if (isLocalMode) {
-        showStatus("Running local pipeline with your settings...");
+        setRunBusy(true);
+        showStatus("Running local pipeline with your settings...", true);
         try {
           const res = await fetch("/api/run", {
             method: "POST",
@@ -1025,17 +1728,20 @@
               include_no_phone: !settings.require_phone,
             }),
           });
-          const data = await res.json();
+          let data = {};
+          try { data = await res.json(); } catch {}
+          if (!res.ok || data.ok === false) throw new Error(data.message || `Run failed (HTTP ${res.status})`);
           showStatus(data.message || "Pipeline finished.");
           await tryLoadLocalLeads();
         } catch (err) {
-          showStatus("Local run failed: " + err.message);
+          showStatus("Local run failed: " + (err && err.message ? err.message : String(err)));
         } finally {
-          btn.disabled = false;
+          setRunBusy(false);
         }
         return;
       }
 
+      setRunBusy(true);
       showStatus("Starting GitHub Actions workflow...");
       try {
         const res = await fetch("/api/trigger-cloud", {
@@ -1056,24 +1762,33 @@
           return;
         }
         if (res.status === 404 || res.status === 405) {
+          setRunBusy(false);
           showStatus("Static host has no backend. Deploy this repo on Vercel with OEM_GITHUB_TOKEN for 1-tap cloud runs.");
-          btn.disabled = false;
           return;
         }
-        const data = await res.json();
+        let data = {};
+        try { data = await res.json(); } catch {}
         if (!res.ok || !data.ok) throw new Error(data.message || `HTTP ${res.status}`);
-        startRunTimer(new Date().toISOString());
-        pollCloudStatus();
+        cloudRunActive = true;
+        cloudRunTriggeredAt = Date.now();
+        cloudPollErrors = 0;
+        startRunTimer(data.run_started_at || new Date().toISOString());
+        statusPollTimer = setTimeout(pollCloudStatus, 5000);
       } catch (err) {
-        showStatus("Cloud trigger failed: " + err.message);
-      } finally {
-        btn.disabled = false;
+        cloudRunActive = false;
+        cloudRunTriggeredAt = 0;
+        stopRunTimer();
+        setRunBusy(false);
+        showStatus("Cloud trigger failed: " + (err && err.message ? err.message : String(err)));
       }
     }
 
     let statusPollTimer = null;
     let runTickTimer = null;
     let activeRunStartMs = 0;
+    let cloudPollErrors = 0;
+    let cloudRunActive = false;
+    let cloudRunTriggeredAt = 0;
 
     function formatDuration(sec) {
       const s = Math.max(0, Math.floor(sec));
@@ -1106,72 +1821,144 @@
       runTickTimer = setInterval(renderTick, 1000);
     }
 
-    async function pollCloudStatus() {
+    function scheduleCloudPoll(delay = 15000) {
       if (statusPollTimer) clearTimeout(statusPollTimer);
+      statusPollTimer = setTimeout(pollCloudStatus, delay);
+    }
+
+    function handleCloudPollFailure(message) {
+      cloudPollErrors += 1;
+      if (cloudPollErrors >= 3) {
+        cloudRunActive = false;
+        cloudRunTriggeredAt = 0;
+        stopRunTimer();
+        setRunBusy(false);
+        showStatus(`${message} Refresh to sync.`);
+        return;
+      }
+      scheduleCloudPoll(15000);
+    }
+
+    async function pollCloudStatus() {
+      if (statusPollTimer) {
+        clearTimeout(statusPollTimer);
+        statusPollTimer = null;
+      }
       const token = localStorage.getItem("ole_auth_token") || "";
       if (!token || isLocalMode) return;
+      let res;
       try {
-        const res = await fetch("/api/cloud-status", {
+        res = await fetch("/api/cloud-status", {
           headers: { "Authorization": "Bearer " + token },
         });
-        if (!res.ok) return;
+      } catch {
+        handleCloudPollFailure("Could not reach the cloud status endpoint.");
+        return;
+      }
+      if (res.status === 401) {
+        logout();
+        return;
+      }
+      if (!res.ok) {
+        handleCloudPollFailure("Could not check cloud run status.");
+        return;
+      }
+      cloudPollErrors = 0;
+      try {
         const data = await res.json();
         if (data.status === "in_progress" || data.status === "queued") {
+          cloudRunActive = true;
+          setRunBusy(true);
           startRunTimer(data.run_started_at);
-          statusPollTimer = setTimeout(pollCloudStatus, 15000);
+          scheduleCloudPoll(15000);
         } else if (data.status === "completed") {
+          const startedMs = Date.parse(data.run_started_at || "");
+          const looksLikeOldRun = cloudRunActive && cloudRunTriggeredAt > 0 && Number.isFinite(startedMs) && startedMs < cloudRunTriggeredAt - 15000;
+          if (looksLikeOldRun) {
+            scheduleCloudPoll(5000);
+            return;
+          }
+          const wasActive = cloudRunActive;
+          cloudRunActive = false;
+          cloudRunTriggeredAt = 0;
           stopRunTimer();
-          showStatus(`Run completed (${data.conclusion || "done"}). Syncing leads...`, false);
-          await loadSharedCloudLeads();
+          setRunBusy(false);
+          if (wasActive) {
+            showStatus(`Run completed (${data.conclusion || "done"}). Syncing leads...`);
+            await loadSharedCloudLeads();
+          }
+        } else {
+          if (cloudRunActive && cloudRunTriggeredAt > 0 && Date.now() - cloudRunTriggeredAt < 120000) {
+            scheduleCloudPoll(5000);
+            return;
+          }
+          const wasActive = cloudRunActive;
+          cloudRunActive = false;
+          cloudRunTriggeredAt = 0;
+          stopRunTimer();
+          setRunBusy(false);
+          if (wasActive) showStatus("Could not confirm the cloud run started. Refresh to sync.");
         }
-      } catch {}
+      } catch {
+        handleCloudPollFailure("Cloud status returned an invalid response.");
+      }
     }
 
     async function loadSharedCloudLeads() {
       const token = localStorage.getItem("ole_auth_token") || "";
-      if (!token) return;
+      if (!token) return false;
       try {
         const res = await fetch("/api/cloud-leads", {
           headers: { "Authorization": "Bearer " + token },
         });
         if (res.status === 401) {
           logout();
-          return;
+          return false;
         }
-        if (!res.ok) return;
-        const data = await res.json();
-        if (Array.isArray(data.leads) && data.leads.length) {
+        let data = {};
+        try { data = await res.json(); } catch {}
+        if (!res.ok || data.ok === false) {
+          showStatus(data.message || "Could not load shared leads.");
+          return false;
+        }
+        if (Array.isArray(data.leads)) {
           allLeads = data.leads;
-          $("modeBadge").textContent = data.updated_at && data.updated_at !== "local"
-            ? `Shared Cloud Leads · Updated ${data.updated_at.slice(0, 10)}`
+          $("modeBadge").textContent = data.updated_at && data.updated_at !== "local" && data.leads.length
+            ? `Shared Cloud Leads · Updated ${String(data.updated_at).slice(0, 10)}`
             : "Shared Portal Connected";
-          showStatus(`Synced ${allLeads.length} shared leads.`);
+          showStatus(allLeads.length ? `Synced ${allLeads.length} shared lead${allLeads.length === 1 ? "" : "s"}.` : "No shared leads published yet.");
         }
-      } catch {}
-      renderStats();
-      renderLeads();
-      renderAudit();
+        return true;
+      } catch {
+        showStatus("Could not sync shared leads. Check your connection.");
+        return false;
+      } finally {
+        renderStats();
+        renderLeads();
+        renderAudit();
+      }
     }
 
     async function tryLoadLocalLeads() {
       try {
         const health = await fetch("/api/health");
-        if (!health.ok) throw new Error("not local");
-        const data = await health.json();
-        isLocalMode = data.mode === "local";
-        if (isLocalMode) {
-          $("modeBadge").textContent = "Local Server Connected";
-          const res = await fetch("/api/leads");
-          const leadData = await res.json();
-          allLeads = Array.isArray(leadData.leads) ? leadData.leads : [];
-          renderStats();
-          renderLeads();
-          renderAudit();
-          return;
+        if (health.ok) {
+          const data = await health.json();
+          if (data.mode === "local") {
+            isLocalMode = true;
+            $("modeBadge").textContent = "Local Server Connected";
+            const res = await fetch("/api/leads");
+            if (!res.ok) throw new Error("Local leads request failed");
+            const leadData = await res.json();
+            allLeads = Array.isArray(leadData.leads) ? leadData.leads : [];
+            renderStats();
+            renderLeads();
+            renderAudit();
+            return;
+          }
         }
-      } catch {
-        isLocalMode = false;
-      }
+      } catch {}
+      isLocalMode = false;
       $("modeBadge").textContent = "Shared Cloud Portal";
       await loadSharedCloudLeads();
       await pollCloudStatus();
@@ -1182,19 +1969,40 @@
       $("loginGate").style.display = token ? "none" : "block";
       $("mainApp").style.display = token ? "block" : "none";
       document.querySelector(".bottom-nav").style.display = token ? "flex" : "none";
-      if (token) tryLoadLocalLeads();
+      if (token) {
+        tryLoadLocalLeads();
+      } else {
+        setRunBusy(false);
+      }
     }
 
     function logout() {
       localStorage.removeItem("ole_auth_token");
+      if (statusPollTimer) {
+        clearTimeout(statusPollTimer);
+        statusPollTimer = null;
+      }
+      cloudRunActive = false;
+      cloudRunTriggeredAt = 0;
+      cloudPollErrors = 0;
+      stopRunTimer();
+      setRunBusy(false);
+      closeDecision();
+      dismissStatus();
+      $("loginErr").classList.remove("show");
       showPortal();
     }
 
     $("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      $("loginErr").style.display = "none";
+      const errEl = $("loginErr");
+      const submitBtn = $("loginSubmit");
+      errEl.textContent = "";
+      errEl.classList.remove("show");
       const username = $("loginUser").value.trim();
       const password = $("loginPass").value;
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Signing in...";
       try {
         const res = await fetch("/api/login", {
           method: "POST",
@@ -1204,26 +2012,64 @@
         if (res.status === 404 || res.status === 405) {
           if (username === "admin" && password === "admin") {
             localStorage.setItem("ole_auth_token", "static-session");
+            $("loginPass").value = "";
             showPortal();
             return;
           }
           throw new Error("Invalid username or password");
         }
-        const data = await res.json();
+        let data = {};
+        try { data = await res.json(); } catch {}
         if (!res.ok || !data.ok) throw new Error(data.message || "Invalid credentials");
         localStorage.setItem("ole_auth_token", data.token);
+        $("loginPass").value = "";
         showPortal();
       } catch (err) {
-        $("loginErr").textContent = err.message;
-        $("loginErr").style.display = "block";
+        errEl.textContent = err && err.message ? err.message : "Sign in failed.";
+        errEl.classList.add("show");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Sign In";
       }
     });
 
     $("logoutBtn").addEventListener("click", logout);
-    $("syncBtn").addEventListener("click", loadSharedCloudLeads);
+    $("syncBtn").addEventListener("click", async () => {
+      const btn = $("syncBtn");
+      if (btn.disabled) return;
+      btn.disabled = true;
+      btn.setAttribute("aria-busy", "true");
+      try {
+        if (isLocalMode) {
+          await tryLoadLocalLeads();
+          if (isLocalMode) showStatus(`Reloaded ${allLeads.length} local lead${allLeads.length === 1 ? "" : "s"}.`);
+        } else {
+          await loadSharedCloudLeads();
+        }
+      } finally {
+        btn.disabled = false;
+        btn.removeAttribute("aria-busy");
+      }
+    });
+    $("openCsvBtn").addEventListener("click", () => $("csvFile").click());
+    $("statusBanner").addEventListener("click", dismissStatus);
 
     document.querySelectorAll("[data-nav]").forEach(el => {
       el.addEventListener("click", () => switchView(el.dataset.nav));
+    });
+    const navTabs = Array.from(document.querySelectorAll(".nav-btn"));
+    navTabs.forEach((tab, index) => {
+      tab.addEventListener("keydown", (e) => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+        e.preventDefault();
+        let next = index;
+        if (e.key === "ArrowLeft") next = (index - 1 + navTabs.length) % navTabs.length;
+        if (e.key === "ArrowRight") next = (index + 1) % navTabs.length;
+        if (e.key === "Home") next = 0;
+        if (e.key === "End") next = navTabs.length - 1;
+        navTabs[next].focus();
+        switchView(navTabs[next].dataset.nav);
+      });
     });
     document.querySelectorAll(".chip[aria-pressed]").forEach(chip => {
       chip.addEventListener("click", () => {
@@ -1245,19 +2091,101 @@
       renderLeads();
     });
     $("csvFile").addEventListener("change", async (e) => {
-      const file = e.target.files[0];
+      const file = e.target.files && e.target.files[0];
+      e.target.value = "";
       if (!file) return;
-      allLeads = parseCSV(await file.text());
-      showStatus(`Loaded ${allLeads.length} leads from ${file.name}.`);
-      renderStats();
+      try {
+        const rows = parseCSV(await file.text());
+        if (!rows.length) {
+          showStatus(`No lead rows found in ${file.name}.`);
+          return;
+        }
+        allLeads = rows;
+        isLocalMode = false;
+        leadLimit = PAGE_SIZE;
+        auditLimit = PAGE_SIZE;
+        $("modeBadge").textContent = `Local CSV · ${file.name}`;
+        renderStats();
+        renderLeads();
+        renderAudit();
+        showStatus(`Loaded ${allLeads.length} lead${allLeads.length === 1 ? "" : "s"} from ${file.name}. Audit changes stay in this browser until you export.`);
+      } catch (err) {
+        showStatus("Could not read CSV: " + (err && err.message ? err.message : String(err)));
+      }
+    });
+    $("searchBox").addEventListener("input", () => {
+      leadLimit = PAGE_SIZE;
       renderLeads();
+    });
+    $("leadPhoneFilter").addEventListener("change", () => {
+      leadLimit = PAGE_SIZE;
+      renderLeads();
+    });
+    $("leadSourceFilter").addEventListener("change", () => {
+      leadLimit = PAGE_SIZE;
+      renderLeads();
+    });
+    $("clearLeadFilters").addEventListener("click", () => {
+      $("searchBox").value = "";
+      $("leadSourceFilter").value = "";
+      $("leadPhoneFilter").value = "all";
+      leadLimit = PAGE_SIZE;
+      renderLeads();
+    });
+    $("leadMore").addEventListener("click", (e) => {
+      if (!e.target.closest("[data-load-more]")) return;
+      leadLimit += PAGE_SIZE;
+      renderLeads();
+    });
+    $("auditFilter").addEventListener("change", () => {
+      auditLimit = PAGE_SIZE;
       renderAudit();
     });
-    $("searchBox").addEventListener("input", renderLeads);
-    $("leadPhoneFilter").addEventListener("change", renderLeads);
-    $("leadSourceFilter").addEventListener("change", renderLeads);
-    $("auditFilter").addEventListener("change", renderAudit);
-    $("auditSearch").addEventListener("input", renderAudit);
+    $("auditSearch").addEventListener("input", () => {
+      auditLimit = PAGE_SIZE;
+      renderAudit();
+    });
+    $("clearAuditFilters").addEventListener("click", () => {
+      $("auditFilter").value = "all";
+      $("auditSearch").value = "";
+      auditLimit = PAGE_SIZE;
+      renderAudit();
+    });
+    $("auditMore").addEventListener("click", (e) => {
+      if (!e.target.closest("[data-load-more]")) return;
+      auditLimit += PAGE_SIZE;
+      renderAudit();
+    });
+    $("auditList").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-decision]");
+      if (!btn || btn.disabled) return;
+      openDecision(btn.dataset.company, btn.dataset.decision);
+    });
+    $("decisionForm").addEventListener("submit", submitDecision);
+    $("decisionClose").addEventListener("click", () => closeDecision());
+    $("decisionCancel").addEventListener("click", () => closeDecision());
+    $("decisionDialog").addEventListener("click", (e) => {
+      if (e.target === $("decisionDialog")) closeDecision();
+    });
+    $("decisionDialog").addEventListener("cancel", (e) => {
+      if (decisionBusy) e.preventDefault();
+    });
+    $("decisionDialog").addEventListener("close", () => {
+      decisionContext = null;
+      decisionBusy = false;
+      const errEl = $("decisionError");
+      if (errEl) {
+        errEl.textContent = "";
+        errEl.classList.remove("show");
+      }
+    });
+    $("runBtn").addEventListener("click", runPipeline);
+    $("exportBtn").addEventListener("click", exportFilteredCSV);
+    $("exportDialerBtn").addEventListener("click", exportDialerCSV);
+
+    $("statusBanner").title = "Click to dismiss";
+    applySettingsToUI();
+    showPortal();
     function exportDialerCSV() {
       if (!allLeads.length) {
         showStatus("Load a CSV or local leads first.");
@@ -1280,19 +2208,16 @@
         for (const num of chosen) {
           seenPhones.add(num);
           rows.push({
-            Company: l.company_name || "",
-            Phone: `="${num}"`,
-            "Phone Type": classifyPhone(num),
+            _direct: classifyPhone(num) === "direct_mobile" ? 0 : 1,
+            _mnc: isGiantMnc(l.company_name) ? 1 : 0,
+            Name: l.company_name || "",
+            Phone: num,
             Email: emails.join("; "),
-            City: l.city || "",
-            "Contact Person": l.contact_person || "",
-            Product: l.product || "",
-            Source: l.source || "",
-            Website: l.website || "",
           });
         }
       }
-      const cols = ["Company", "Phone", "Phone Type", "Email", "City", "Contact Person", "Product", "Source", "Website"];
+      rows.sort((a, b) => (a._direct - b._direct) || (a._mnc - b._mnc) || a.Name.localeCompare(b.Name));
+      const cols = ["Name", "Phone", "Email"];
       const csvLines = [cols.join(","), ...rows.map(r => cols.map(c => `"${String(r[c] || "").replace(/"/g, '""')}"`).join(","))];
       const blob = new Blob(["\uFEFF" + csvLines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
@@ -1301,15 +2226,8 @@
       a.download = "dialer_ready_leads.csv";
       a.click();
       URL.revokeObjectURL(url);
-      showStatus(`Exported ${rows.length} dialer-ready rows.`);
+      showStatus(rows.length ? `Exported ${rows.length} dialer-ready row${rows.length === 1 ? "" : "s"}.` : "No dialer-ready rows with usable numbers were found.");
     }
-
-    $("runBtn").addEventListener("click", runPipeline);
-    $("exportBtn").addEventListener("click", exportFilteredCSV);
-    $("exportDialerBtn").addEventListener("click", exportDialerCSV);
-
-    applySettingsToUI();
-    showPortal();
   </script>
 </body>
 </html>

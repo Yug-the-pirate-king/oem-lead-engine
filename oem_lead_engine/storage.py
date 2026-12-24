@@ -448,17 +448,13 @@ class LeadStore:
 
         seen_phones: set[str] = set()
         seen_emails: set[str] = set()
-        dialer_rows: list[dict[str, str]] = []
-        fieldnames = (
-            "Company",
-            "Phone",
-            "Phone Type",
-            "Email",
-            "City",
-            "Contact Person",
-            "Product",
-            "Source",
-            "Website",
+        dialer_rows: list[tuple[int, int, dict[str, str]]] = []
+        fieldnames = ("Name", "Phone", "Email")
+
+        giant_mnc_tokens = (
+            "milacron", "shibaura", "toshiba", "windsor", "ferromatik",
+            "haitian", "engel", "arburg", "sumitomo", "kraussmaffei",
+            "husky", "nissei", "negri bossi", "electronica",
         )
 
         for row in rows:
@@ -496,45 +492,30 @@ class LeadStore:
 
             seen_emails.update(raw_emails)
             clean_email_str = "; ".join(raw_emails)
+            is_mnc = 1 if any(tok in rec["company_name"].casefold() for tok in giant_mnc_tokens) else 0
             for num in chosen:
                 seen_phones.add(num)
-                ptype = (
-                    "direct_mobile"
-                    if is_direct_indian_mobile(num)
-                    else ("virtual_pns" if is_virtual_pns(num) else "landline")
-                )
+                is_direct = 0 if is_direct_indian_mobile(num) else (1 if is_virtual_pns(num) else 2)
                 dialer_rows.append(
-                    {
-                        "Company": rec["company_name"],
-                        "Phone": f'="{num}"',
-                        "Phone Type": ptype,
-                        "Email": clean_email_str,
-                        "City": rec["city"],
-                        "Contact Person": rec["contact_person"],
-                        "Product": rec["product"],
-                        "Source": rec["source"],
-                        "Website": rec["website"],
-                    }
+                    (
+                        is_direct,
+                        is_mnc,
+                        {
+                            "Name": rec["company_name"],
+                            "Phone": num,
+                            "Email": clean_email_str,
+                        },
+                    )
                 )
 
         # Rank direct mobiles and mid-sized regional OEMs above giant MNCs/conglomerates.
-        giant_mnc_tokens = (
-            "milacron", "shibaura", "toshiba", "windsor", "ferromatik",
-            "haitian", "engel", "arburg", "sumitomo", "kraussmaffei",
-            "husky", "nissei", "negri bossi", "electronica",
-        )
-        dialer_rows.sort(
-            key=lambda r: (
-                0 if r["Phone Type"] == "direct_mobile" else 1,
-                1 if any(tok in r["Company"].casefold() for tok in giant_mnc_tokens) else 0,
-                r["Company"].casefold(),
-            )
-        )
+        dialer_rows.sort(key=lambda item: (item[0], item[1], item[2]["Name"].casefold()))
+        final_rows = [item[2] for item in dialer_rows]
         try:
             with output.open("w", newline="", encoding="utf-8-sig") as stream:
                 writer = csv.DictWriter(stream, fieldnames=fieldnames)
                 writer.writeheader()
-                writer.writerows(dialer_rows)
+                writer.writerows(final_rows)
             return output
         except PermissionError:
             stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -542,7 +523,7 @@ class LeadStore:
             with fallback.open("w", newline="", encoding="utf-8-sig") as stream:
                 writer = csv.DictWriter(stream, fieldnames=fieldnames)
                 writer.writeheader()
-                writer.writerows(dialer_rows)
+                writer.writerows(final_rows)
             return fallback
 
     def close(self) -> None:
