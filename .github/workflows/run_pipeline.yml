@@ -57,6 +57,37 @@ jobs:
           restore-keys: |
             oem-leads-${{ github.ref_name }}-
             oem-leads-
+      - name: Seed SQLite from existing shared leads
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release download latest-leads -p all_candidates.csv -D /tmp/seed --clobber; then
+            python - <<'PY'
+          import csv
+          from pathlib import Path
+          from oem_lead_engine.models import Company
+          from oem_lead_engine.storage import LeadStore
+
+          csv_path = Path("/tmp/seed/all_candidates.csv")
+          if csv_path.is_file():
+              with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
+                  rows = list(csv.DictReader(f))
+              companies = []
+              for r in rows:
+                  for col in ("phones", "whatsapp"):
+                      v = (r.get(col) or "").strip()
+                      if v.startswith('="') and v.endswith('"'):
+                          r[col] = v[2:-1]
+                  companies.append(Company.from_dict(r))
+              store = LeadStore(Path("data") / "leads.sqlite")
+              try:
+                  store.upsert_many(companies)
+              finally:
+                  store.close()
+              print(f"Seeded {len(companies)} existing shared leads into SQLite.")
+          PY
+          fi
       - name: Run Google Maps scraper (optional)
         if: contains(inputs.sources || 'pmmai,plastivision,indiamart,gmaps', 'gmaps')
         continue-on-error: true
