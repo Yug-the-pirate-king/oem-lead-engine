@@ -84,3 +84,16 @@ def test_normalize_neodove_webhook_event() -> None:
     assert event["Classification"] == "hot"
     assert "Technical discussion" in event["Last Call Summary"]
     assert "Rahul" in event["Last Call Summary"]
+
+    dispose = mod._normalize_webhook_event(
+        {
+            "name": "Neodove",
+            "mobile": "9509624540",
+            "lead_status": "6",
+            "call_connected": "false",
+            "lead_stage_name": "Open",
+            "event_name": "LEAD_DISPOSE",
+        }
+    )
+    assert dispose["Stage"] == "Open"
+    assert "Connected: false" in dispose["Last Call Summary"]

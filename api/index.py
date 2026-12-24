@@ -73,7 +73,8 @@ def _normalize_webhook_event(body: dict[str, object]) -> dict[str, str]:
     if len(digits) >= 10:
         mobile = f"+91{digits[-10:]}"
     stage = str(
-        body.get("stage")
+        body.get("lead_stage_name")
+        or body.get("stage")
         or body.get("Stage")
         or body.get("stage_name")
         or body.get("lead_stage")
@@ -81,7 +82,8 @@ def _normalize_webhook_event(body: dict[str, object]) -> dict[str, str]:
         or body.get("lead_status")
         or ""
     ).strip()
-    status = str(body.get("status") or body.get("Status") or body.get("disposition") or "").strip()
+    status = str(body.get("status") or body.get("Status") or body.get("disposition") or body.get("event_name") or "").strip()
+    call_connected = str(body.get("call_connected") or "").strip()
     assigned_to = str(
         body.get("assigned_to")
         or body.get("lead_assigned_to")
@@ -121,7 +123,16 @@ def _normalize_webhook_event(body: dict[str, object]) -> dict[str, str]:
     if not q1 and (stage_l in _NEODOVE_HOT_STAGES or stage_l in _NEODOVE_WARM_STAGES):
         q1 = "Yes"
 
-    parts = [p for p in [f"Stage: {stage}" if stage else "", f"Assigned: {assigned_to}" if assigned_to else "", summary] if p]
+    parts = [
+        p
+        for p in [
+            f"Stage: {stage}" if stage else "",
+            f"Assigned: {assigned_to}" if assigned_to else "",
+            f"Connected: {call_connected}" if call_connected else "",
+            summary,
+        ]
+        if p
+    ]
     return {
         "Name": name,
         "Phone": mobile,
