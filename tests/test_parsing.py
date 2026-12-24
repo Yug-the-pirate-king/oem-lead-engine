@@ -32,6 +32,7 @@ def test_valid_email_rejects_assets_and_placeholders() -> None:
     assert not valid_email("noreply@example.com")
     assert not valid_email("test@indiamart.com")
     assert not valid_email("porto@domain.com")
+    assert not valid_email("info@gmail.com")
 
 
 def test_phone_normalization() -> None:
@@ -345,6 +346,12 @@ def test_dedupe_and_lead_store_roundtrip(tmp_path: Path) -> None:
         assert "MK5 Injection Moulding" not in dialer_text
         assert "+916877829388" not in dialer_text
         assert dialer_text.count("Kashyap Industries") == 2
+
+        # mark_done excludes marked companies from future dialer & standard exports
+        marked = store.mark_done(["Kashyap Industries"])
+        assert marked == 1
+        store.export_dialer_csv(dialer_csv, max_phones_per_company=2)
+        assert "Kashyap Industries" not in dialer_csv.read_text(encoding="utf-8-sig")
     finally:
         store.close()
 
@@ -357,6 +364,7 @@ def test_gmaps_csv_parser_filters_oems_and_enriches_known_keys(tmp_path: Path) -
         "title,category,address,complete_address,website,phone,emails,owner,link\n"
         '"Swift Auxi Technik Pvt Ltd | Vertical Injection Molding",Manufacturer,"GIDC, Ahmedabad","{""city"": ""Ahmedabad""}",https://www.swiftauxi.com/,070468 57857,sales@swiftauxi.com,"{""name"": ""R. Patel""}",https://maps.google.com/?cid=1\n'
         '"Part Moulders Workshop",Plastic Injection Molding Workshop,"MIDC, Pune","{""city"": ""Pune""}",https://partmoulders.in/,098765 43210,info@partmoulders.in,,https://maps.google.com/?cid=2\n'
+        '"Aayushi Machine Industries - Lathe Machine",Manufacturer,"Rajkot","{""city"": ""Rajkot""}",,093746 60438,,,https://maps.google.com/?cid=4\n'
         '"Known PMMAI Member",Mold maker,"Vasai","{""city"": ""Vasai""}",,098250 11223,,,https://maps.google.com/?cid=3\n',
         encoding="utf-8",
     )
@@ -365,6 +373,7 @@ def test_gmaps_csv_parser_filters_oems_and_enriches_known_keys(tmp_path: Path) -
     assert "Swift Auxi Technik Pvt Ltd" in names
     assert "Known PMMAI Member" in names
     assert "Part Moulders Workshop" not in names
+    assert "Aayushi Machine Industries - Lathe Machine" not in names
     swift = next(r for r in rows if r.company_name == "Swift Auxi Technik Pvt Ltd")
     assert swift.phones == "+917046857857"
     assert swift.city == "Ahmedabad"

@@ -112,6 +112,8 @@ _PAN_INDIA_SLUGS = (
     "injection-molding-machines.html?biz=10",
     "plastic-injection-moulding-machine.html?biz=10",
     "vertical-injection-moulding-machine.html?biz=10",
+    "hydraulic-injection-molding-machine.html?biz=10",
+    "servo-motor-injection-moulding-machine.html?biz=10",
 )
 
 

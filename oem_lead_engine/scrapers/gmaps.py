@@ -23,6 +23,13 @@ _OEM_CATEGORY_RE = re.compile(
     r"hydraulic equipment supplier|plastic products supplier|exporter)\b",
     re.IGNORECASE,
 )
+_NON_IMM_MACHINE_RE = re.compile(
+    r"\b(?:lathe\s+machine|cnc\s+machine|cnc\s+lathe|milling\s+machine|"
+    r"drilling\s+machine|rolling\s+mill|sugar\s+mill|bag\s+closing|"
+    r"garment|textile|woodworking|printing\s+machine|laser\s+cutting|"
+    r"wire\s+cut|slotting\s+machine|grinding\s+machine|shaping\s+machine)\b",
+    re.IGNORECASE,
+)
 _TITLE_SPLIT_RE = re.compile(r"\s+[|\u2013\u2014-]\s+")
 
 
@@ -137,6 +144,8 @@ def parse_gmaps_csv(
             combined = " ".join(filter(None, [raw_title, category, descriptions, about]))
 
             if not is_known:
+                if _NON_IMM_MACHINE_RE.search(combined) and "injection" not in combined.lower():
+                    continue
                 has_oem_text = is_machine_oem_candidate(combined)
                 has_oem_cat = bool(_OEM_CATEGORY_RE.search(category)) and not bool(
                     _NON_OEM_CATEGORY_RE.search(category)

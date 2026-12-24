@@ -836,6 +836,9 @@
         <div class="row export-actions">
           <button id="exportBtn" class="btn soft" type="button">Download Filtered CSV</button>
           <button id="exportDialerBtn" class="btn" type="button">Download Dialer CSV (2/Co)</button>
+          <label class="btn soft" for="dialerCsvFile" tabindex="0" role="button">Import Dialer CSV</label>
+          <input id="dialerCsvFile" type="file" accept=".csv" style="display:none;" />
+          <button id="markAllDoneBtn" class="btn reject" type="button">Mark Past Data Done</button>
         </div>
       </div>
     </section>
@@ -1405,6 +1408,7 @@
       const phoneFilter = $("leadPhoneFilter").value;
       const srcFilter = $("leadSourceFilter").value;
       const filtered = allLeads.filter(l => {
+        if (l.workflow_status === "done") return false;
         const nums = leadNumbers(l);
         if (phoneFilter === "direct_mobile" && !nums.some(n => classifyPhone(n) === "direct_mobile")) return false;
         if (phoneFilter === "phone" && !nums.length) return false;
@@ -1460,6 +1464,7 @@
             <div class="row">
               ${firstEmail ? `<a class="btn soft" href="mailto:${encodeURIComponent(firstEmail)}?subject=${emailSubj}&body=${emailBody}">Email</a>` : ""}
               ${website ? `<a class="btn soft" target="_blank" rel="noopener" href="${escapeHtml(website)}">Website</a>` : ""}
+              <button class="btn soft" type="button" onclick="markLeadsDone(['${escapeHtml(l.company_name).replace(/'/g, "\\'")}'])">Done</button>
             </div>
           </article>
         `;
@@ -1679,7 +1684,8 @@
         showStatus("Load a CSV or local leads first.");
         return;
       }
-      const rows = settings.require_phone ? allLeads.filter(l => leadNumbers(l).length > 0) : allLeads;
+      const active = allLeads.filter(l => l.workflow_status !== "done");
+      const rows = settings.require_phone ? active.filter(l => leadNumbers(l).length > 0) : active;
       if (!rows.length) {
         showStatus("No loaded leads match the current phone requirement.");
         return;
@@ -1828,6 +1834,11 @@
 
     function handleCloudPollFailure(message) {
       cloudPollErrors += 1;
+      const tracking = cloudRunActive || cloudRunTriggeredAt > 0;
+      if (!tracking) {
+        cloudPollErrors = 0;
+        return;
+      }
       if (cloudPollErrors >= 3) {
         cloudRunActive = false;
         cloudRunTriggeredAt = 0;
@@ -1918,7 +1929,11 @@
         let data = {};
         try { data = await res.json(); } catch {}
         if (!res.ok || data.ok === false) {
-          showStatus(data.message || "Could not load shared leads.");
+          if (res.status === 404 || res.status === 405) {
+            showStatus("Cloud sync is unavailable on this static host. Use Open CSV to load leads.");
+          } else {
+            showStatus(data.message || "Could not load shared leads.");
+          }
           return false;
         }
         if (Array.isArray(data.leads)) {
@@ -2181,7 +2196,114 @@
     });
     $("runBtn").addEventListener("click", runPipeline);
     $("exportBtn").addEventListener("click", exportFilteredCSV);
+    function getDoneSet() {
+      try {
+        return new Set(JSON.parse(localStorage.getItem("ole_done_names") || "[]"));
+      } catch {
+        return new Set();
+      }
+    }
+
+    function saveDoneSet(setObj) {
+      localStorage.setItem("ole_done_names", JSON.stringify(Array.from(setObj)));
+    }
+
+    function applyDoneState(leads) {
+      const doneSet = getDoneSet();
+      for (const l of leads) {
+        if (doneSet.has((l.company_name || "").toLowerCase())) {
+          l.workflow_status = "done";
+        }
+      }
+    }
+
+    async function markLeadsDone(companyNames) {
+      const doneSet = getDoneSet();
+      const targets = companyNames && companyNames.length
+        ? companyNames
+        : allLeads.filter(l => (l.phones || l.whatsapp) && l.workflow_status !== "done").map(l => l.company_name);
+      if (!targets.length) {
+        showStatus("No active leads to mark as done.");
+        return;
+      }
+      if (isLocalMode) {
+        try {
+          const res = await fetch("/api/mark-done", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ company_names: companyNames && companyNames.length ? companyNames : null }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.message || "Failed");
+          showStatus(`Marked ${data.marked} leads as done (excluded from future CSVs).`);
+          await tryLoadLocalLeads();
+          return;
+        } catch (err) {
+          showStatus("Mark done failed: " + err.message);
+          return;
+        }
+      }
+      targets.forEach(n => doneSet.add(String(n || "").toLowerCase()));
+      saveDoneSet(doneSet);
+      applyDoneState(allLeads);
+      renderStats();
+      renderLeads();
+      renderAudit();
+      showStatus(`Marked ${targets.length} leads as done (excluded from CSV exports).`);
+    }
+
+    $("markAllDoneBtn").addEventListener("click", () => {
+      if (confirm("Mark all currently loaded phone-backed leads as Done so they do not appear in future CSV exports?")) {
+        markLeadsDone(null);
+      }
+    });
+
     $("exportDialerBtn").addEventListener("click", exportDialerCSV);
+    $("dialerCsvFile").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const rows = parseCSV(await file.text());
+      if (isLocalMode) {
+        try {
+          const res = await fetch("/api/import-dialer", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ rows }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.message || "Import failed");
+          showStatus(`Imported dialer results: ${data.updated} updated, ${data.warm} warm, ${data.rejected} rejected.`);
+          await tryLoadLocalLeads();
+          return;
+        } catch (err) {
+          showStatus("Dialer import error: " + err.message);
+          return;
+        }
+      }
+      let updated = 0;
+      const byName = new Map(allLeads.map(l => [(l.company_name || "").toLowerCase(), l]));
+      for (const r of rows) {
+        const key = (r.Name || r.Company || "").trim().toLowerCase();
+        const target = byName.get(key);
+        if (!target) continue;
+        const ls = (r["Lead Status"] || "").toLowerCase();
+        const cls = (r.Classification || "").toLowerCase();
+        const q1 = (r["Q1: Does the company manufacture Injection Moulding Machines?"] || "").toLowerCase();
+        if (q1 === "no" || (ls === "not_interested" && cls !== "warm")) {
+          target.qualification_status = "rejected";
+          target.workflow_status = "rejected";
+        } else if (cls === "warm" || q1 === "yes") {
+          target.qualification_status = "qualified_adjacent";
+          target.workflow_status = "ready_for_human";
+        }
+        if (r["Last Call Summary"]) target.evidence = [target.evidence, r["Last Call Summary"]].filter(Boolean).join("; ");
+        updated++;
+      }
+      renderStats();
+      renderLeads();
+      renderAudit();
+      showStatus(`Applied ${updated} dialer outcomes in browser. Export Dialer CSV to get the cleaned list.`);
+    });
 
     $("statusBanner").title = "Click to dismiss";
     applySettingsToUI();
@@ -2196,7 +2318,7 @@
       const rows = [];
       const ordered = [...allLeads].sort((a, b) => (isGiantMnc(a.company_name) ? 1 : 0) - (isGiantMnc(b.company_name) ? 1 : 0));
       for (const l of ordered) {
-        if (l.qualification_status === "rejected") continue;
+        if (l.qualification_status === "rejected" || l.workflow_status === "done") continue;
         const emails = (l.emails || "").split(";").map(e => e.trim().toLowerCase()).filter(e => e && !e.includes("domain.com"));
         if (emails.length && emails.some(e => seenEmails.has(e))) continue;
         const nums = Array.from(new Set(`${l.whatsapp || ""};${l.phones || ""}`.split(";").map(s => s.trim()).filter(Boolean)))

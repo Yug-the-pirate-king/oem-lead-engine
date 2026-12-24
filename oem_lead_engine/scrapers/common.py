@@ -59,6 +59,14 @@ _BLOCKED_EMAIL_SUBSTRINGS = (
     "noreply@",
     "no-reply@",
 )
+_BLOCKED_EMAIL_EXACT = {
+    "info@gmail.com",
+    "test@gmail.com",
+    "admin@gmail.com",
+    "example@gmail.com",
+    "sales@gmail.com",
+    "contact@gmail.com",
+}
 _BLOCKED_EMAIL_TLDS = (".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif", ".avif", ".js", ".css", ".html", ".pdf")
 
 
@@ -81,6 +89,8 @@ def extract_emails(soup: BeautifulSoup) -> list[str]:
 
 
 def valid_email(email: str) -> bool:
+    if email in _BLOCKED_EMAIL_EXACT:
+        return False
     if not re.fullmatch(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}", email):
         return False
     local, _, domain = email.partition("@")

@@ -395,6 +395,8 @@ class LeadStore:
             params.append(application_focus)
         if require_phone:
             clauses.append("(phones != '' OR whatsapp != '')")
+        if not workflow_statuses:
+            clauses.append("workflow_status != 'done'")
         where_clause = f" WHERE {' AND '.join(clauses)}" if clauses else ""
         rows = self.connection.execute(
             f"SELECT {', '.join(COLUMNS)} FROM leads{where_clause} "
@@ -427,6 +429,14 @@ class LeadStore:
                 writer.writerows(rows_out)
             return fallback
 
+    @staticmethod
+    def _sort_emails_domain_first(emails: list[str]) -> list[str]:
+        free = ("gmail.com", "yahoo.com", "yahoo.co.in", "hotmail.com", "outlook.com", "rediffmail.com")
+        return sorted(
+            set(emails),
+            key=lambda e: (1 if e.partition("@")[2] in free else 0, e),
+        )
+
     def export_dialer_csv(
         self,
         path: str | Path,
@@ -441,7 +451,9 @@ class LeadStore:
         output.parent.mkdir(parents=True, exist_ok=True)
         rows = self.connection.execute(
             f"SELECT {', '.join(COLUMNS)} FROM leads "
-            "WHERE (phones != '' OR whatsapp != '') AND qualification_status != 'rejected' "
+            "WHERE (phones != '' OR whatsapp != '') "
+            "AND qualification_status != 'rejected' "
+            "AND workflow_status != 'done' "
             "ORDER BY (phones = '') ASC, (whatsapp = '') ASC, (emails = '') ASC, "
             "company_name COLLATE NOCASE"
         ).fetchall()
@@ -491,7 +503,7 @@ class LeadStore:
                 continue
 
             seen_emails.update(raw_emails)
-            clean_email_str = "; ".join(raw_emails)
+            clean_email_str = "; ".join(self._sort_emails_domain_first(raw_emails))
             is_mnc = 1 if any(tok in rec["company_name"].casefold() for tok in giant_mnc_tokens) else 0
             for num in chosen:
                 seen_phones.add(num)
@@ -525,6 +537,65 @@ class LeadStore:
                 writer.writeheader()
                 writer.writerows(final_rows)
             return fallback
+
+    def import_dialer_results(self, rows: list[dict[str, str]]) -> dict[str, int]:
+        """Ingest AI dialer outcome rows (Name, Phone, Lead Status, Classification, Q1-Q4, Last Call Summary)."""
+        updated = 0
+        rejected = 0
+        warm = 0
+        for row in rows:
+            name = str(row.get("Name") or row.get("Company") or "").strip()
+            if not name:
+                continue
+            company = self.get_company(name)
+            if company is None:
+                continue
+            lead_status = str(row.get("Lead Status") or "").strip().lower()
+            classification = str(row.get("Classification") or "").strip().lower()
+            q1 = str(row.get("Q1: Does the company manufacture Injection Moulding Machines?") or "").strip().lower()
+            summary = str(row.get("Last Call Summary") or "").strip()
+            followup = str(row.get("Follow-up Date") or "").strip()
+
+            if q1 == "no" or (lead_status == "not_interested" and classification != "warm"):
+                company.qualification_status = "rejected"
+                company.workflow_status = "rejected"
+                rejected += 1
+            elif classification == "warm" or q1 == "yes":
+                if company.qualification_status in {"unverified", "review_required"}:
+                    company.qualification_status = "qualified_adjacent"
+                    company.workflow_status = "ready_for_human"
+                warm += 1
+
+            note_parts = [p for p in [summary, f"Follow-up: {followup}" if followup else ""] if p]
+            if note_parts:
+                note = "Dialer outcome: " + " | ".join(note_parts)
+                company.evidence = self._join(company.evidence, note)
+                company.qualification_reason = note
+            self.upsert(company, commit=False)
+            updated += 1
+        self.connection.commit()
+        return {"updated": updated, "warm": warm, "rejected": rejected}
+
+    def mark_done(self, company_names: list[str] | None = None) -> int:
+        """Mark specified companies (or all phone-backed active leads) as workflow_status='done'."""
+        with self.connection:
+            if company_names:
+                count = 0
+                for name in company_names:
+                    key = normalize_name(name)
+                    if not key:
+                        continue
+                    cur = self.connection.execute(
+                        "UPDATE leads SET workflow_status = 'done', human_decision = 'done' WHERE company_key = ?",
+                        (key,),
+                    )
+                    count += cur.rowcount
+                return count
+            cur = self.connection.execute(
+                "UPDATE leads SET workflow_status = 'done', human_decision = 'done' "
+                "WHERE (phones != '' OR whatsapp != '') AND workflow_status != 'done'"
+            )
+            return cur.rowcount
 
     def close(self) -> None:
         self.connection.close()

@@ -173,6 +173,32 @@ class LeadWebHandler(SimpleHTTPRequestHandler):
                 store.close()
             return
 
+        if path == "/api/mark-done":
+            names = body.get("company_names")
+            name_list = [str(n) for n in names] if isinstance(names, list) and names else None
+            store = LeadStore(self.db_path)
+            try:
+                count = store.mark_done(name_list)
+                write_exports(store, ROOT_DIR / "output", require_phone=True)
+                self._send_json({"ok": True, "marked": count})
+            finally:
+                store.close()
+            return
+
+        if path == "/api/import-dialer":
+            rows = body.get("rows")
+            if not isinstance(rows, list):
+                self._send_json({"ok": False, "message": "rows list required."}, status=HTTPStatus.BAD_REQUEST)
+                return
+            store = LeadStore(self.db_path)
+            try:
+                stats = store.import_dialer_results(rows)
+                write_exports(store, ROOT_DIR / "output", require_phone=True)
+                self._send_json({"ok": True, **stats})
+            finally:
+                store.close()
+            return
+
         if path == "/api/trigger-cloud":
             token = os.getenv("OEM_GITHUB_TOKEN", "").strip()
             repo = str(body.get("repo") or os.getenv("OEM_GITHUB_REPO") or "Yug-the-pirate-king/oem-lead-engine").strip()
