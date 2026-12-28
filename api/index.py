@@ -148,6 +148,83 @@ def _normalize_webhook_event(body: dict[str, object]) -> dict[str, str]:
     }
 
 
+def _normalize_teleagent_event(body: dict[str, object]) -> dict[str, str]:
+    """Normalize a TeleAgentAI call.completed webhook payload into a CRM update record."""
+    lead = body.get("lead") if isinstance(body.get("lead"), dict) else {}
+    call = body.get("call") if isinstance(body.get("call"), dict) else {}
+    company = str(lead.get("company") or "").strip()
+    person = str(lead.get("name") or "").strip()
+    name = company or person
+    mobile = str(lead.get("phone") or "").strip()
+    digits = "".join(ch for ch in mobile if ch.isdigit())
+    if len(digits) >= 10:
+        mobile = f"+91{digits[-10:]}"
+    email = str(lead.get("email") or "").strip().lower()
+    lead_status = str(lead.get("status") or lead.get("status_raw") or "").strip()
+    call_status = str(call.get("status") or body.get("event") or "").strip()
+    classification = str(call.get("classification") or lead.get("classification") or "").strip().lower()
+    score = call.get("conversion_score") or lead.get("lead_score") or ""
+    summary = str(call.get("summary") or "").strip()
+    recording = str(call.get("recording_url") or "").strip()
+    followup = str(lead.get("follow_up_date") or "").strip()
+
+    q1_answer = ""
+    breakdown = call.get("scoring_breakdown") if isinstance(call.get("scoring_breakdown"), dict) else {}
+    for q in breakdown.get("questions") or []:
+        if isinstance(q, dict) and "injection" in str(q.get("question") or "").lower():
+            q1_answer = str(q.get("detected_answer") or "").strip()
+            break
+
+    parts = [
+        p
+        for p in [
+            f"TeleAgentAI [{classification or call_status}]" if (classification or call_status) else "",
+            f"Score: {score}" if score != "" else "",
+            f"Contact: {person}" if (person and company and person != company) else "",
+            summary,
+            f"Recording: {recording}" if recording else "",
+        ]
+        if p
+    ]
+    return {
+        "Name": name,
+        "Phone": mobile,
+        "Email": email,
+        "Status": call_status,
+        "Lead Status": lead_status,
+        "Classification": classification,
+        "Last Call Summary": " · ".join(parts),
+        "Follow-up Date": followup,
+        "Q1: Does the company manufacture Injection Moulding Machines?": q1_answer,
+        "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+
+
+def _forward_event_to_neodove(neodove_url: str, event: dict[str, str]) -> bool:
+    if not neodove_url or not event.get("Phone"):
+        return False
+    digits = "".join(ch for ch in event["Phone"] if ch.isdigit())
+    if len(digits) < 10:
+        return False
+    sep = "&" if "?" in neodove_url else "?"
+    target_url = neodove_url if "update=" in neodove_url else f"{neodove_url}{sep}update=true"
+    payload = {
+        "Name": event.get("Name") or "Lead",
+        "Mobile": int(digits[-10:]),
+        "Email": event.get("Email") or "",
+        "detail": f"{event.get('Classification', '')} | {event.get('Lead Status', '')}".strip(" |"),
+        "detail2": event.get("Last Call Summary") or "",
+    }
+    req = urllib.request.Request(
+        target_url,
+        data=json.dumps(payload).encode("utf-8"),
+        method="POST",
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        return 200 <= resp.status < 300
+
+
 def _github_headers(token: str) -> dict[str, str]:
     headers = {
         "Accept": "application/vnd.github+json",
@@ -436,6 +513,35 @@ class handler(BaseHTTPRequestHandler):
                 self._reply(200, {"ok": True, "token": _make_token(username), "username": username})
             else:
                 self._reply(401, {"ok": False, "message": "Invalid username or password"})
+            return
+
+        if action == "teleagent-webhook" or path == "/api/teleagent-webhook":
+            repo = os.getenv("OEM_GITHUB_REPO", "Yug-the-pirate-king/oem-lead-engine").strip()
+            gh_token = os.getenv("OEM_GITHUB_TOKEN", "").strip()
+            neodove_url = os.getenv("NEODOVE_ENDPOINT_URL", "").strip()
+            event = _normalize_teleagent_event(body)
+            saved = False
+            forwarded = False
+            note = ""
+            try:
+                _save_crm_update(repo, gh_token, event)
+                saved = bool(gh_token)
+            except Exception as err:
+                note = str(err)
+            try:
+                forwarded = _forward_event_to_neodove(neodove_url, event)
+            except Exception as err:
+                note = f"{note}; neodove: {err}".strip("; ")
+            self._reply(
+                200,
+                {
+                    "ok": True,
+                    "received": bool(body),
+                    "saved": saved,
+                    "forwarded_to_neodove": forwarded,
+                    **({"note": note} if note else {}),
+                },
+            )
             return
 
         if action == "neodove-webhook" or path == "/api/neodove-webhook":

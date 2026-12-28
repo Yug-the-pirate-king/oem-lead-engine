@@ -97,3 +97,37 @@ def test_normalize_neodove_webhook_event() -> None:
     )
     assert dispose["Stage"] == "Open"
     assert "Connected: false" in dispose["Last Call Summary"]
+
+    tele = mod._normalize_teleagent_event(
+        {
+            "event": "call.completed",
+            "lead": {
+                "name": "Ravi Kumar",
+                "phone": "9876543210",
+                "email": "ravi@example.com",
+                "company": "Acme Corp",
+                "status": "interested",
+                "classification": "hot",
+                "lead_score": 82,
+                "follow_up_date": "2026-07-15T14:30:00.000+05:30",
+            },
+            "call": {
+                "status": "completed",
+                "classification": "hot",
+                "conversion_score": 82,
+                "summary": "Lead expressed strong interest in the Pro plan.",
+                "recording_url": "https://www.teleagentai.in/api/public/recordings/5678",
+                "scoring_breakdown": {
+                    "questions": [
+                        {"question": "Does the company manufacture Injection Moulding Machines?", "detected_answer": "Yes"}
+                    ]
+                },
+            },
+        }
+    )
+    assert tele["Name"] == "Acme Corp"
+    assert tele["Phone"] == "+919876543210"
+    assert tele["Classification"] == "hot"
+    assert tele["Q1: Does the company manufacture Injection Moulding Machines?"] == "Yes"
+    assert "Score: 82" in tele["Last Call Summary"]
+    assert "Recording: https://www.teleagentai.in/api/public/recordings/5678" in tele["Last Call Summary"]

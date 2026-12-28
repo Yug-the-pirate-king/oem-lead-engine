@@ -216,6 +216,30 @@ class LeadWebHandler(SimpleHTTPRequestHandler):
             self._send_json({"ok": True, "total_available": len(payloads), **res})
             return
 
+        if path == "/api/teleagent-webhook":
+            lead = body.get("lead") if isinstance(body.get("lead"), dict) else {}
+            call = body.get("call") if isinstance(body.get("call"), dict) else {}
+            name = str(lead.get("company") or lead.get("name") or "").strip()
+            if name:
+                store = LeadStore(self.db_path)
+                try:
+                    store.import_dialer_results(
+                        [
+                            {
+                                "Name": name,
+                                "Phone": str(lead.get("phone") or ""),
+                                "Lead Status": str(lead.get("status") or ""),
+                                "Classification": str(call.get("classification") or lead.get("classification") or ""),
+                                "Last Call Summary": str(call.get("summary") or ""),
+                                "Follow-up Date": str(lead.get("follow_up_date") or ""),
+                            }
+                        ]
+                    )
+                finally:
+                    store.close()
+            self._send_json({"ok": True, "received": bool(body)})
+            return
+
         if path == "/api/neodove-webhook":
             name = str(body.get("name") or body.get("Name") or "").strip()
             if name:
