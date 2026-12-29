@@ -34,9 +34,82 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  discover-enrich-export:
+  gmaps-shard:
+    if: contains(inputs.sources || 'pmmai,plastivision,indiamart,gmaps', 'gmaps')
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run Google Maps scraper shard ${{ matrix.shard }}
+        continue-on-error: true
+        env:
+          GMAPS_KEYWORDS: ${{ inputs.gmaps_keywords || '' }}
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_TOTAL: "4"
+        run: |
+          mkdir -p gmapsdata
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from oem_lead_engine.config import DEFAULT_CITIES
+
+          custom = (os.getenv("GMAPS_KEYWORDS") or "").strip()
+          if custom and custom != "injection molding machine manufacturer India":
+              all_lines = [line.strip() for line in custom.split(";") if line.strip()]
+          else:
+              all_lines = [
+                  "injection moulding machine manufacturer India",
+                  "injection molding machine manufacturer India",
+                  "horizontal injection moulding machine manufacturer India",
+                  "vertical injection moulding machine manufacturer India",
+                  "servo injection moulding machine manufacturer India",
+                  "toggle injection moulding machine manufacturer India",
+                  "injection blow moulding machine manufacturer India",
+                  "plastic injection moulding machine manufacturer India",
+              ]
+              for slug in DEFAULT_CITIES:
+                  if slug == "impcat":
+                      continue
+                  city = slug.replace("-", " ")
+                  all_lines.append(f"injection moulding machine manufacturer {city}")
+                  all_lines.append(f"injection molding machine manufacturer {city}")
+
+          shard_idx = int(os.getenv("SHARD_INDEX", "0"))
+          shard_total = int(os.getenv("SHARD_TOTAL", "4"))
+          shard_lines = [q for i, q in enumerate(all_lines) if i % shard_total == shard_idx]
+          Path("gmapsdata/queries.txt").write_text("\n".join(shard_lines) + "\n", encoding="utf-8")
+          print(f"Shard {shard_idx}/{shard_total}: {len(shard_lines)} of {len(all_lines)} queries.")
+          PY
+          docker run --rm \
+            --shm-size=1g \
+            --memory=5g \
+            -v "${{ github.workspace }}/gmapsdata:/gmapsdata" \
+            gosom/google-maps-scraper:latest \
+            -input /gmapsdata/queries.txt \
+            -results "/gmapsdata/results_shard_${{ matrix.shard }}.csv" \
+            -depth 1 \
+            -c 3 \
+            -exit-on-inactivity 3m
+      - name: Upload Google Maps shard results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gmaps-shard-${{ matrix.shard }}
+          path: gmapsdata/results_shard_*.csv
+          if-no-files-found: ignore
+
+  discover-enrich-export:
+    needs: gmaps-shard
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
     env:
       OEM_LEAD_USER_AGENT: ${{ vars.OEM_LEAD_USER_AGENT || 'OEMLeadStarter/0.1 (public-directory research; configure contact URL in repository variables)' }}
     steps:
@@ -96,50 +169,13 @@ jobs:
               store.close()
           PY
           fi
-      - name: Run Google Maps scraper (optional)
+      - name: Download Google Maps shard CSVs
         if: contains(inputs.sources || 'pmmai,plastivision,indiamart,gmaps', 'gmaps')
-        continue-on-error: true
-        env:
-          GMAPS_KEYWORDS: ${{ inputs.gmaps_keywords || '' }}
-        run: |
-          mkdir -p gmapsdata
-          if [ -n "$GMAPS_KEYWORDS" ] && [ "$GMAPS_KEYWORDS" != "injection molding machine manufacturer India" ]; then
-            printf '%s\n' "$GMAPS_KEYWORDS" | tr ';' '\n' > gmapsdata/queries.txt
-          else
-            python - <<'PY'
-          from pathlib import Path
-          from oem_lead_engine.config import DEFAULT_CITIES
-
-          lines = [
-              "injection moulding machine manufacturer India",
-              "injection molding machine manufacturer India",
-              "horizontal injection moulding machine manufacturer India",
-              "vertical injection moulding machine manufacturer India",
-              "servo injection moulding machine manufacturer India",
-              "toggle injection moulding machine manufacturer India",
-              "injection blow moulding machine manufacturer India",
-              "plastic injection moulding machine manufacturer India",
-          ]
-          for slug in DEFAULT_CITIES:
-              if slug == "impcat":
-                  continue
-              city = slug.replace("-", " ")
-              lines.append(f"injection moulding machine manufacturer {city}")
-              lines.append(f"injection molding machine manufacturer {city}")
-          Path("gmapsdata/queries.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
-          print(f"Generated {len(lines)} Google Maps queries.")
-          PY
-          fi
-          docker run --rm \
-            --shm-size=1g \
-            --memory=5g \
-            -v "${{ github.workspace }}/gmapsdata:/gmapsdata" \
-            gosom/google-maps-scraper:latest \
-            -input /gmapsdata/queries.txt \
-            -results /gmapsdata/results.csv \
-            -depth 1 \
-            -c 3 \
-            -exit-on-inactivity 4m
+        uses: actions/download-artifact@v4
+        with:
+          pattern: gmaps-shard-*
+          path: gmapsdata
+          merge-multiple: true
       - name: Run pipeline
         env:
           INPUT_SOURCES: ${{ inputs.sources }}
@@ -190,8 +226,6 @@ jobs:
             output/injection_moulding_review_queue.csv
             output/injection_moulding_approved_outreach.csv
             output/review_candidates.csv
-            output/human_review_queue.csv
-            output/approved_outreach_leads.csv
+            output/dialer_ready_leads.csv
+            output/pipeline_decisions.csv
             data/leads.sqlite
-          if-no-files-found: warn
-          retention-days: 30

@@ -316,7 +316,7 @@ async def run(args: argparse.Namespace) -> int:
     store = LeadStore(db_path)
     try:
         timeout = httpx.Timeout(REQUEST_TIMEOUT)
-        limits = httpx.Limits(max_connections=8, max_keepalive_connections=4)
+        limits = httpx.Limits(max_connections=16, max_keepalive_connections=8)
         headers = {"User-Agent": USER_AGENT, "Accept": "text/html,application/pdf,*/*"}
         async with httpx.AsyncClient(timeout=timeout, limits=limits, headers=headers) as client:
             fetcher = PoliteFetcher(client)
@@ -364,7 +364,7 @@ async def run(args: argparse.Namespace) -> int:
             print(f"Discovered {len(companies)} unique candidate companies.")
 
             if args.resolve_websites:
-                semaphore = asyncio.Semaphore(2)
+                semaphore = asyncio.Semaphore(4)
 
                 async def resolve(company: Company) -> Company:
                     if company.website:
@@ -386,7 +386,7 @@ async def run(args: argparse.Namespace) -> int:
 
                 companies = await asyncio.gather(*(resolve(company) for company in companies))
 
-            companies = await crawl_many(fetcher, companies, concurrency=2)
+            companies = await crawl_many(fetcher, companies, concurrency=6)
     finally:
         store.close()
 
