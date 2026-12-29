@@ -473,7 +473,7 @@ class LeadStore:
 
         for row in rows:
             rec = {col: str(row[col] or "") for col in COLUMNS}
-            imm_text = f"{rec['company_name']} {rec['product']} {rec['evidence']}"
+            imm_text = f"{rec['company_name']} {rec['product']} {rec['evidence']} {rec.get('oem_evidence', '')}"
             if _NON_IMM_MACHINE_RE.search(imm_text) and "injection" not in imm_text.lower():
                 log_decision(
                     stage="export_dialer",
@@ -484,6 +484,19 @@ class LeadStore:
                     evidence_url=rec["source_url"] or rec["website"],
                 )
                 continue
+            if rec.get("crawled_at") and rec.get("verification_status") == "review" and not rec.get("oem_evidence"):
+                # Website was crawled and failed IMM manufacturer verification.
+                product_ok, _ = evaluate_product_list(rec["product"], company_context=rec["company_name"])
+                if not product_ok:
+                    log_decision(
+                        stage="export_dialer",
+                        company_name=rec["company_name"],
+                        source=rec["source"],
+                        decision="drop",
+                        reason="unconfirmed_after_website_crawl",
+                        evidence_url=rec["website"] or rec["source_url"],
+                    )
+                    continue
             kept, reason = evaluate_product_list(
                 "; ".join(filter(None, [rec["product"], rec.get("oem_evidence", "")])),
                 company_context=f"{rec['company_name']} {rec['evidence']}",

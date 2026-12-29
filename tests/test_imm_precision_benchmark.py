@@ -188,3 +188,48 @@ def test_decision_logger_exports_pipeline_decisions_csv(tmp_path: Path) -> None:
     assert len(rows) == 1
     assert rows[0]["decision"] == "drop"
     assert rows[0]["company_name"] == "Apex Machinery Traders"
+
+
+def test_strict_exclusions_and_dialer_unconfirmed_gate(tmp_path: Path) -> None:
+    from oem_lead_engine.storage import LeadStore
+
+    for bad_listing in (
+        "Machinery Store & Wholesale Injection Moulding Machine",
+        "Hot Runner System, Tie Bar & Ejector Pin for Injection Moulding",
+        "Extrusion Blow Moulding Machine Manufacturer",
+    ):
+        kept, _ = evaluate_product_list(bad_listing, company_context="Generic Co")
+        assert kept is False, f"Expected strict exclusion for: {bad_listing}"
+
+    store = LeadStore(tmp_path / "leads.sqlite")
+    try:
+        store.upsert_many(
+            [
+                Company(
+                    company_name="Confirmed IMM OEM",
+                    source="gmaps",
+                    product="Manufacturer",
+                    phones="+919876543210",
+                    website="https://confirmed-imm.in",
+                    crawled_at="2026-12-29T10:00:00+00:00",
+                    verification_status="confirmed",
+                    oem_evidence="We manufacture horizontal servo injection moulding machines.",
+                ),
+                Company(
+                    company_name="Unconfirmed Generic Shop",
+                    source="gmaps",
+                    product="Manufacturer",
+                    phones="+919876543211",
+                    website="https://generic-shop.in",
+                    crawled_at="2026-12-29T10:00:00+00:00",
+                    verification_status="review",
+                    oem_evidence="",
+                ),
+            ]
+        )
+        dialer_csv = store.export_dialer_csv(tmp_path / "dialer.csv")
+        with dialer_csv.open("r", encoding="utf-8-sig", newline="") as handle:
+            names = [row["Name"] for row in csv.DictReader(handle)]
+        assert names == ["Confirmed IMM OEM"]
+    finally:
+        store.close()

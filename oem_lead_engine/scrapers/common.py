@@ -25,7 +25,8 @@ _IMM_EXPLICIT_RE = re.compile(
 DEALER_TRADER_RE = re.compile(
     r"\b(?:authorized\s+dealer|authorised\s+dealer|dealer|dealers|trader|traders|"
     r"distributor|distributors|stockist|reseller|channel\s+partner|trading\s+co(?:mpany)?|"
-    r"importer(?:\s+and\s+supplier)?)\b",
+    r"importer(?:\s+and\s+supplier)?|wholesaler|wholesale|machinery\s+store|"
+    r"sales\s+(?:&|and)\s+service|agency)\b",
     re.IGNORECASE,
 )
 REJECT_RE = re.compile(
@@ -35,11 +36,16 @@ REJECT_RE = re.compile(
     r"used\s+injection|second[\s-]*hand|refurbished|reconditioned|"
     r"on\s+rent|rental|renting|repair(?:ing)?|servicing|maintenance|overhauling|"
     r"spare\s*parts?|screw\s*(?:&|and)?\s*barrel|nitrided\s+screw|bimetallic\s+barrel|nozzle|"
+    r"tie\s+bar|ejector\s+pin|hot\s+runner(?:\s+system)?|m[ou]+ld\s+base|"
     r"hopper\s+dryer|auto\s+loader|chiller|cooling\s+tower|m[ou]+ld\s+temp(?:erature)?\s+controller|"
     r"granulator|crusher|conveyor|auxiliary\s+equipment|auxiliaries|"
     r"m[ou]+ld\s+maker|m[ou]+lds?\s*(?:&|and|/)\s*dies?|die\s+maker|"
+    r"extrusion\s+blow\s+m[ou]+lding|pet\s+stretch\s+blow|roto\s*m[ou]+lding|"
+    r"thermoforming\s+machine|vacuum\s+forming\s+machine|"
     r"paper\s+cutting|die\s+cutting|cnc\s+machine|cnc\s+lathe|vmc\s+machine|"
     r"vnc\s+machine|lathe\s+machine|milling\s+machine|drilling\s+machine|"
+    r"wire\s+edm|surface\s+grinder|press\s+brake|shearing\s+machine|punching\s+machine|"
+    r"packaging\s+machinery|pouch\s+packing|printing\s+press|"
     r"rolling\s+mill|sugar\s+mill|bag\s+closing|garment|textile)\b",
     re.IGNORECASE,
 )
