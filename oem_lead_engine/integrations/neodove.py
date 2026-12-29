@@ -5,7 +5,8 @@ from typing import Any
 import httpx
 
 from ..enrichment.contacts import is_direct_indian_mobile, is_virtual_pns
-from ..scrapers.common import valid_email
+from ..scrapers.common import is_machine_oem_candidate, valid_email
+from ..scrapers.gmaps import _NON_IMM_MACHINE_RE
 
 _GIANT_MNC_TOKENS = (
     "milacron", "shibaura", "toshiba", "windsor", "ferromatik",
@@ -29,6 +30,11 @@ def build_neodove_payloads(
             continue
         name = (rec.get("company_name") or "").strip()
         if not name:
+            continue
+        imm_text = f"{name} {rec.get('product', '')} {rec.get('evidence', '')}"
+        if _NON_IMM_MACHINE_RE.search(imm_text) and "injection" not in imm_text.lower():
+            continue
+        if not is_machine_oem_candidate(imm_text):
             continue
 
         raw_emails = [

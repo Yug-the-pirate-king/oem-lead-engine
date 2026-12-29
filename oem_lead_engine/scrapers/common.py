@@ -18,7 +18,10 @@ REJECT_RE = re.compile(
     r"custom plastic moulding service|plastic moulding job work|"
     r"moulding job work|molding job work|job work moulding|job work molding|"
     r"used\s+injection|second[\s-]*hand\s+injection|refurbished\s+injection|"
-    r"on\s+rent|rental\s+service)\b",
+    r"on\s+rent|rental\s+service|"
+    r"paper\s+cutting|die\s+cutting|cnc\s+machine|cnc\s+lathe|vmc\s+machine|"
+    r"vnc\s+machine|lathe\s+machine|milling\s+machine|drilling\s+machine|"
+    r"rolling\s+mill|sugar\s+mill|bag\s+closing|garment|textile)\b",
     re.IGNORECASE,
 )
 DIRECTORY_HOSTS = {

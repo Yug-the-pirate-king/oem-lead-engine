@@ -2343,6 +2343,9 @@
       const ordered = [...allLeads].sort((a, b) => (isGiantMnc(a.company_name) ? 1 : 0) - (isGiantMnc(b.company_name) ? 1 : 0));
       for (const l of ordered) {
         if (l.qualification_status === "rejected" || l.workflow_status === "done") continue;
+        const immText = `${l.company_name || ""} ${l.product || ""} ${l.evidence || ""}`;
+        if (!/injection[\s-]*m[ou]+ld(?:ing|er)?/i.test(immText)) continue;
+        if (/\b(?:paper\s+cutting|die\s+cutting|lathe\s+machine|cnc\s+machine|vmc|vnc|milling\s+machine|drilling\s+machine|rolling\s+mill|sugar\s+mill|garment|textile)\b/i.test(immText) && !/injection/i.test(immText)) continue;
         const emails = (l.emails || "").split(";").map(e => e.trim().toLowerCase()).filter(e => e && !e.includes("domain.com"));
         if (emails.length && emails.some(e => seenEmails.has(e))) continue;
         const nums = Array.from(new Set(`${l.whatsapp || ""};${l.phones || ""}`.split(";").map(s => s.trim()).filter(Boolean)))

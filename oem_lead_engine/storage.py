@@ -445,7 +445,8 @@ class LeadStore:
     ) -> Path:
         """Export deduplicated, dialer-ready rows capped to max_phones_per_company direct numbers."""
         from .enrichment.contacts import is_direct_indian_mobile, is_virtual_pns
-        from .scrapers.common import valid_email
+        from .scrapers.common import is_machine_oem_candidate, valid_email
+        from .scrapers.gmaps import _NON_IMM_MACHINE_RE
 
         output = Path(path)
         output.parent.mkdir(parents=True, exist_ok=True)
@@ -471,6 +472,11 @@ class LeadStore:
 
         for row in rows:
             rec = {col: str(row[col] or "") for col in COLUMNS}
+            imm_text = f"{rec['company_name']} {rec['product']} {rec['evidence']}"
+            if _NON_IMM_MACHINE_RE.search(imm_text) and "injection" not in imm_text.lower():
+                continue
+            if not is_machine_oem_candidate(imm_text):
+                continue
             raw_emails = [
                 e.strip().lower()
                 for e in rec["emails"].split(";")

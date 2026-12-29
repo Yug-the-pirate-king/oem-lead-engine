@@ -24,10 +24,11 @@ _OEM_CATEGORY_RE = re.compile(
     re.IGNORECASE,
 )
 _NON_IMM_MACHINE_RE = re.compile(
-    r"\b(?:lathe\s+machine|cnc\s+machine|cnc\s+lathe|milling\s+machine|"
-    r"drilling\s+machine|rolling\s+mill|sugar\s+mill|bag\s+closing|"
-    r"garment|textile|woodworking|printing\s+machine|laser\s+cutting|"
-    r"wire\s+cut|slotting\s+machine|grinding\s+machine|shaping\s+machine)\b",
+    r"\b(?:paper\s+cutting|die\s+cutting|lathe\s+machine|cnc\s+machine|cnc\s+lathe|"
+    r"vmc|vnc|milling\s+machine|drilling\s+machine|rolling\s+mill|sugar\s+mill|"
+    r"bag\s+closing|garment|textile|woodworking|printing\s+machine|laser\s+cutting|"
+    r"wire\s+cut|slotting\s+machine|grinding\s+machine|shaping\s+machine|"
+    r"shearing\s+machine|press\s+brake|corrugated|packaging\s+machine|pouch\s+making)\b",
     re.IGNORECASE,
 )
 _TITLE_SPLIT_RE = re.compile(r"\s+[|\u2013\u2014-]\s+")
@@ -143,19 +144,12 @@ def parse_gmaps_csv(
             about = clean_text(row.get("about") or "")
             combined = " ".join(filter(None, [raw_title, category, descriptions, about]))
 
+            if _NON_IMM_MACHINE_RE.search(combined) and "injection" not in combined.lower():
+                continue
             if not is_known:
-                if _NON_IMM_MACHINE_RE.search(combined) and "injection" not in combined.lower():
+                if not is_machine_oem_candidate(combined):
                     continue
-                has_oem_text = is_machine_oem_candidate(combined)
-                has_oem_cat = bool(_OEM_CATEGORY_RE.search(category)) and not bool(
-                    _NON_OEM_CATEGORY_RE.search(category)
-                )
-                has_machinery_hint = bool(
-                    re.search(r"\b(?:machinery|machines?|engitech|plast|hydraulics?|automation|mech)\b", combined, re.I)
-                )
-                if not has_oem_text and not (has_oem_cat and has_machinery_hint):
-                    continue
-                if _NON_OEM_CATEGORY_RE.search(category) and not is_machine_oem_candidate(
+                if _NON_IMM_MACHINE_RE.search(category) and not is_machine_oem_candidate(
                     f"{raw_title} {descriptions}"
                 ):
                     continue

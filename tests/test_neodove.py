@@ -7,6 +7,7 @@ def test_build_neodove_payloads_dedupes_caps_and_orders() -> None:
     leads = [
         {
             "company_name": "Milacron India",
+            "product": "Injection Moulding Machine",
             "phones": "+919825011111",
             "emails": "info@milacron.com",
             "qualification_status": "unverified",
@@ -14,6 +15,7 @@ def test_build_neodove_payloads_dedupes_caps_and_orders() -> None:
         },
         {
             "company_name": "Alpha Machines",
+            "product": "Plastic Injection Moulding Machine",
             "phones": "+919825022222; +919825033333; +919825044444",
             "emails": "sales@alpha.in",
             "city": "Ahmedabad",
@@ -22,13 +24,22 @@ def test_build_neodove_payloads_dedupes_caps_and_orders() -> None:
         },
         {
             "company_name": "Alpha Duplicate",
+            "product": "Injection Moulding Machine",
             "phones": "+919825055555",
             "emails": "sales@alpha.in",
             "qualification_status": "unverified",
             "workflow_status": "unverified",
         },
         {
+            "company_name": "CNC VMC Works",
+            "product": "CNC VMC Machine Manufacturer",
+            "phones": "+919825077777",
+            "qualification_status": "unverified",
+            "workflow_status": "unverified",
+        },
+        {
             "company_name": "Done Co",
+            "product": "Injection Moulding Machine",
             "phones": "+919825066666",
             "workflow_status": "done",
         },

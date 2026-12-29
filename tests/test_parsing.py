@@ -323,18 +323,27 @@ def test_dedupe_and_lead_store_roundtrip(tmp_path: Path) -> None:
                 Company(
                     company_name="Kashyap Industries",
                     source="gmaps",
+                    product="Injection Moulding Machine",
                     phones="+919879504048; +919879504049; +919638990197",
                     emails="sales@mk5.in",
                 ),
                 Company(
                     company_name="MK5 Injection Moulding",
                     source="gmaps",
+                    product="Injection Moulding Machine",
                     phones="+919879504048; +919879504049",
                     emails="sales@mk5.in",
                 ),
                 Company(
+                    company_name="Paper Cutting Machine Co",
+                    source="gmaps",
+                    product="Paper Cutting Machine Manufacturer",
+                    phones="+919825099887",
+                ),
+                Company(
                     company_name="Ved Machinery",
                     source="gmaps",
+                    product="Injection Moulding Machine",
                     phones="+916877829388",
                 ),
             ]
@@ -344,6 +353,7 @@ def test_dedupe_and_lead_store_roundtrip(tmp_path: Path) -> None:
         dialer_text = dialer_csv.read_text(encoding="utf-8-sig")
         assert "Kashyap Industries" in dialer_text
         assert "MK5 Injection Moulding" not in dialer_text
+        assert "Paper Cutting Machine Co" not in dialer_text
         assert "+916877829388" not in dialer_text
         assert dialer_text.count("Kashyap Industries") == 2
 
