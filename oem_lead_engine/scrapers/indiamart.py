@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import re
 from urllib.parse import urljoin, urlsplit
 
@@ -7,6 +8,7 @@ from bs4 import BeautifulSoup, Tag
 
 from ..config import INDIAMART_URL_TEMPLATE
 from ..decision_log import log_decision
+from ..enrichment.contacts import extract_contact_data
 from ..fetcher import PoliteFetcher
 from ..models import Company
 from .common import clean_text, evaluate_product_list, host_is_directory, source_record
@@ -114,6 +116,13 @@ def parse_indiamart_page(html: str, url: str, city: str) -> list[Company]:
         )
         if is_direct_website:
             record.website = seller_url
+        contacts = extract_contact_data(card, card_text)
+        if contacts["phones"]:
+            record.phones = "; ".join(sorted(contacts["phones"]))
+        if contacts["whatsapp"]:
+            record.whatsapp = "; ".join(sorted(contacts["whatsapp"]))
+        if contacts["emails"]:
+            record.emails = "; ".join(sorted(contacts["emails"]))
         results.append(record)
     return results
 
@@ -132,6 +141,7 @@ async def discover_indiamart(
     cities: tuple[str, ...] | list[str],
 ) -> list[Company]:
     companies: list[Company] = []
+    request_count = 0
     for city in cities:
         slug = city.strip().lower()
         if slug in {"india", "pan-india", "all"}:
@@ -144,6 +154,9 @@ async def discover_indiamart(
         for url in templates:
             if fetcher.is_rate_limited(url):
                 return companies
+            if request_count > 0:
+                await asyncio.sleep(3.5)
+            request_count += 1
             response = await fetcher.get(url)
             if response is None:
                 if fetcher.is_rate_limited(url):
