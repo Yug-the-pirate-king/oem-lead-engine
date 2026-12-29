@@ -233,3 +233,34 @@ def test_strict_exclusions_and_dialer_unconfirmed_gate(tmp_path: Path) -> None:
         assert names == ["Confirmed IMM OEM"]
     finally:
         store.close()
+
+
+def test_gmaps_oem_category_with_website_does_not_raise_unbound_error(tmp_path: Path) -> None:
+    from oem_lead_engine.scrapers.gmaps import parse_gmaps_csv
+
+    csv_file = tmp_path / "results_shard_1.csv"
+    with csv_file.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=["title", "category", "descriptions", "about", "phone", "emails", "website", "address", "complete_address", "owner", "link"],
+        )
+        writer.writeheader()
+        writer.writerow(
+            {
+                "title": "Apex Hydraulics Pvt Ltd",
+                "category": "Industrial equipment supplier",
+                "descriptions": "",
+                "about": "",
+                "phone": "+91 9876543210",
+                "emails": "info@apexhydraulics.in",
+                "website": "https://apexhydraulics.in",
+                "address": "Ahmedabad, Gujarat",
+                "complete_address": "",
+                "owner": "",
+                "link": "https://maps.google.com/?cid=1",
+            }
+        )
+    parsed = parse_gmaps_csv(csv_file)
+    assert len(parsed) == 1
+    assert parsed[0].company_name == "Apex Hydraulics Pvt Ltd"
+    assert parsed[0].website == "https://apexhydraulics.in"

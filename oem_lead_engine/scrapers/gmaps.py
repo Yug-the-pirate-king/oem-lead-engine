@@ -164,6 +164,9 @@ def parse_gmaps_csv(
                     evidence_url=clean_text(row.get("link") or "") or str(csv_path),
                 )
                 continue
+            raw_site = clean_text(row.get("website") or "")
+            site_host = urlsplit(raw_site).hostname or ""
+            website = raw_site if (raw_site and site_host and not host_is_directory(site_host)) else ""
             if not is_known:
                 if _NON_OEM_CATEGORY_RE.search(category):
                     log_decision(
@@ -235,9 +238,6 @@ def parse_gmaps_csv(
             phones = sorted(set(phones), key=_phone_sort_key)
 
             emails = _extract_emails(row.get("emails") or "")
-            raw_site = clean_text(row.get("website") or "")
-            site_host = urlsplit(raw_site).hostname or ""
-            website = raw_site if (raw_site and site_host and not host_is_directory(site_host)) else ""
             city = _extract_city(row.get("complete_address") or "", row.get("address") or "")
             contact_person = _extract_owner_name(row.get("owner") or "")
             maps_link = clean_text(row.get("link") or "")
