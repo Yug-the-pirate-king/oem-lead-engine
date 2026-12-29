@@ -106,35 +106,29 @@ jobs:
           if [ -n "$GMAPS_KEYWORDS" ] && [ "$GMAPS_KEYWORDS" != "injection molding machine manufacturer India" ]; then
             printf '%s\n' "$GMAPS_KEYWORDS" | tr ';' '\n' > gmapsdata/queries.txt
           else
-            cat <<'EOF' > gmapsdata/queries.txt
-          injection moulding machine manufacturer India
-          injection molding machine manufacturer India
-          horizontal injection moulding machine manufacturer India
-          vertical injection molding machine manufacturer India
-          servo injection moulding machine manufacturer India
-          toggle injection moulding machine manufacturer India
-          injection blow moulding machine manufacturer India
-          plastic injection moulding machine manufacturer India
-          EOF
-            for city in \
-              Ahmedabad Surat Vadodara Rajkot Vapi Ankleshwar Bharuch Jamnagar Bhavnagar Gandhinagar \
-              Mehsana Morbi Navsari Valsad Halol Sanand Kalol Anand Nadiad Junagadh \
-              Mumbai Pune Thane Vasai Navi-Mumbai Nashik Aurangabad Nagpur Kolhapur Solapur \
-              Satara Sangli Ahmednagar Jalgaon Amravati Bhiwandi Palghar Boisar Chakan Talegaon \
-              Delhi New-Delhi Noida Greater-Noida Ghaziabad Faridabad Gurugram Manesar Sonipat Panipat \
-              Bahadurgarh Rohtak Ambala Karnal Yamunanagar Kundli Bhiwadi Neemrana Alwar Jaipur \
-              Jodhpur Udaipur Kota Ajmer Bhilwara Bikaner Sri-Ganganagar Lucknow Kanpur Agra \
-              Meerut Varanasi Prayagraj Moradabad Aligarh Bareilly Gorakhpur Saharanpur Muzaffarnagar \
-              Chennai Coimbatore Hosur Madurai Tiruchirappalli Salem Erode Tiruppur Vellore Ambattur \
-              Bengaluru Mysuru Hubballi Belagavi Mangaluru Peenya Tumakuru Shivamogga Davanagere Ballari \
-              Hyderabad Secunderabad Visakhapatnam Vijayawada Tirupati Guntur Nellore Warangal Karimnagar \
-              Kochi Thiruvananthapuram Kozhikode Thrissur Palakkad Kollam Indore Bhopal Jabalpur Gwalior \
-              Ujjain Dewas Pithampur Raipur Bhilai Bilaspur Korba Kolkata Howrah Durgapur Siliguri \
-              Asansol Bhubaneswar Cuttack Rourkela Jamshedpur Ranchi Dhanbad Patna Muzaffarpur Guwahati \
-              Chandigarh Ludhiana Jalandhar Amritsar Mohali Patiala Baddi Haridwar Rudrapur Dehradun Goa; do
-              echo "injection moulding machine manufacturer ${city//-/ }" >> gmapsdata/queries.txt
-              echo "injection molding machine manufacturer ${city//-/ }" >> gmapsdata/queries.txt
-            done
+            python - <<'PY'
+          from pathlib import Path
+          from oem_lead_engine.config import DEFAULT_CITIES
+
+          lines = [
+              "injection moulding machine manufacturer India",
+              "injection molding machine manufacturer India",
+              "horizontal injection moulding machine manufacturer India",
+              "vertical injection moulding machine manufacturer India",
+              "servo injection moulding machine manufacturer India",
+              "toggle injection moulding machine manufacturer India",
+              "injection blow moulding machine manufacturer India",
+              "plastic injection moulding machine manufacturer India",
+          ]
+          for slug in DEFAULT_CITIES:
+              if slug == "impcat":
+                  continue
+              city = slug.replace("-", " ")
+              lines.append(f"injection moulding machine manufacturer {city}")
+              lines.append(f"injection molding machine manufacturer {city}")
+          Path("gmapsdata/queries.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print(f"Generated {len(lines)} Google Maps queries.")
+          PY
           fi
           docker run --rm \
             --shm-size=1g \
@@ -144,7 +138,7 @@ jobs:
             -input /gmapsdata/queries.txt \
             -results /gmapsdata/results.csv \
             -depth 1 \
-            -c 2 \
+            -c 3 \
             -exit-on-inactivity 4m
       - name: Run pipeline
         env:
