@@ -444,8 +444,9 @@ class LeadStore:
         max_phones_per_company: int = 2,
     ) -> Path:
         """Export deduplicated, dialer-ready rows capped to max_phones_per_company direct numbers."""
+        from .decision_log import log_decision
         from .enrichment.contacts import is_direct_indian_mobile, is_virtual_pns
-        from .scrapers.common import is_machine_oem_candidate, valid_email
+        from .scrapers.common import evaluate_product_list, valid_email
         from .scrapers.gmaps import _NON_IMM_MACHINE_RE
 
         output = Path(path)
@@ -474,8 +475,28 @@ class LeadStore:
             rec = {col: str(row[col] or "") for col in COLUMNS}
             imm_text = f"{rec['company_name']} {rec['product']} {rec['evidence']}"
             if _NON_IMM_MACHINE_RE.search(imm_text) and "injection" not in imm_text.lower():
+                log_decision(
+                    stage="export_dialer",
+                    company_name=rec["company_name"],
+                    source=rec["source"],
+                    decision="drop",
+                    reason="Non-IMM machinery keyword in dialer export check",
+                    evidence_url=rec["source_url"] or rec["website"],
+                )
                 continue
-            if not is_machine_oem_candidate(imm_text):
+            kept, reason = evaluate_product_list(
+                rec["product"],
+                company_context=f"{rec['company_name']} {rec['evidence']}",
+            )
+            if not kept:
+                log_decision(
+                    stage="export_dialer",
+                    company_name=rec["company_name"],
+                    source=rec["source"],
+                    decision="drop",
+                    reason=reason,
+                    evidence_url=rec["source_url"] or rec["website"],
+                )
                 continue
             raw_emails = [
                 e.strip().lower()

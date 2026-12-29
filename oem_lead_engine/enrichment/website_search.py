@@ -33,11 +33,18 @@ def _is_company_domain(url: str) -> bool:
     return not host_is_directory(host)
 
 
-TECHNICAL_DISCOVERY_TERMS = '"injection moulding machine" OR "toggle type" OR "servo hydraulic"'
+TECHNICAL_DISCOVERY_TERMS = (
+    '"injection moulding machine manufacturer" OR "injection molding machine manufacturer"'
+)
+SPECIFIC_MACHINE_TERMS = (
+    '"horizontal injection moulding" OR "vertical injection moulding" '
+    'OR "servo injection moulding" OR "toggle injection moulding" '
+    'OR "injection blow moulding"'
+)
 
 
 def build_website_query(company: Company) -> str:
-    """Build a discovery query that includes technical machine terminology."""
+    """Build a discovery query that includes both UK/US moulding spellings."""
     parts = [f'"{company.company_name}"']
     if company.city:
         parts.append(f'"{company.city}"')
@@ -46,32 +53,41 @@ def build_website_query(company: Company) -> str:
     return " ".join(parts)
 
 
+def build_website_queries(company: Company) -> list[str]:
+    """Return ordered, specific discovery queries for an IMM manufacturer."""
+    queries = [build_website_query(company)]
+    variant_parts = [f'"{company.company_name}"', SPECIFIC_MACHINE_TERMS, "manufacturer"]
+    queries.append(" ".join(variant_parts))
+    return queries
+
+
 async def find_official_website(
     fetcher: PoliteFetcher,
     company: Company,
 ) -> str:
-    query = build_website_query(company)
-    response = await fetcher.get(SEARCH_URL + quote_plus(query))
-    if response is None:
-        return ""
-    soup = BeautifulSoup(response.text, "html.parser")
-    for anchor in soup.select("a.result__a, a[data-testid='result-title-a']"):
-        candidate = _unwrap_result(anchor.get("href", ""))
-        if not _is_company_domain(candidate):
-            continue
-        host_and_title = f"{urlsplit(candidate).hostname or ''} {anchor.get_text(' ', strip=True)}".casefold()
-        raw_tokens = re.findall(r"[a-z0-9]+", company.company_name.casefold())
+    raw_tokens = re.findall(r"[a-z0-9]+", company.company_name.casefold())
+    tokens = {
+        token
+        for token in raw_tokens
+        if token not in GENERIC_NAME_TOKENS and len(token) >= 3
+    }
+    if not tokens:
         tokens = {
             token
             for token in raw_tokens
-            if token not in GENERIC_NAME_TOKENS and len(token) >= 3
+            if token not in {"pvt", "ltd", "llp", "inc", "co", "and"} and len(token) >= 2
         }
-        if not tokens:
-            tokens = {
-                token
-                for token in raw_tokens
-                if token not in {"pvt", "ltd", "llp", "inc", "co", "and"} and len(token) >= 2
-            }
-        if tokens and any(token in host_and_title for token in tokens):
-            return candidate
+
+    for query in build_website_queries(company):
+        response = await fetcher.get(SEARCH_URL + quote_plus(query))
+        if response is None:
+            continue
+        soup = BeautifulSoup(response.text, "html.parser")
+        for anchor in soup.select("a.result__a, a[data-testid='result-title-a']"):
+            candidate = _unwrap_result(anchor.get("href", ""))
+            if not _is_company_domain(candidate):
+                continue
+            host_and_title = f"{urlsplit(candidate).hostname or ''} {anchor.get_text(' ', strip=True)}".casefold()
+            if tokens and any(token in host_and_title for token in tokens):
+                return candidate
     return ""

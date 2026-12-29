@@ -9,6 +9,7 @@ from pathlib import Path
 import httpx
 
 from .config import DEFAULT_CITIES, REQUEST_TIMEOUT, USER_AGENT
+from .decision_log import get_decision_logger
 from .enrichment.crawler import crawl_many
 from .enrichment.website_search import find_official_website
 from .entity_resolution import dedupe_companies
@@ -173,6 +174,7 @@ def write_exports(store: LeadStore, output_dir: Path, *, require_phone: bool = T
             f"Note: {dialer_path} is locked (e.g. open in Excel); "
             f"exported to {dialer_written} instead."
         )
+    get_decision_logger().export_csv(output_dir / "pipeline_decisions.csv")
 
 
 def print_review_queue(store: LeadStore) -> None:
@@ -295,6 +297,7 @@ async def run(args: argparse.Namespace) -> int:
 
     output_dir = Path(getattr(args, "output_dir", "output"))
     output_dir.mkdir(parents=True, exist_ok=True)
+    get_decision_logger().clear()
     db_path = Path(getattr(args, "db", Path("data") / "leads.sqlite"))
 
     review_requested = bool(

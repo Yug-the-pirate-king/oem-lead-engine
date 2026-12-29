@@ -6,9 +6,10 @@ from urllib.parse import urljoin, urlsplit
 from bs4 import BeautifulSoup, Tag
 
 from ..config import INDIAMART_URL_TEMPLATE
+from ..decision_log import log_decision
 from ..fetcher import PoliteFetcher
 from ..models import Company
-from .common import clean_text, host_is_directory, is_machine_oem_candidate, source_record
+from .common import clean_text, evaluate_product_list, host_is_directory, source_record
 
 
 def _card_title(card: Tag) -> str:
@@ -84,15 +85,24 @@ def parse_indiamart_page(html: str, url: str, city: str) -> list[Company]:
     results: list[Company] = []
     for card in unique_cards:
         title = _card_title(card)
-        if not is_machine_oem_candidate(title):
-            continue
         seller, profile_href = _seller_name(card)
         if not seller:
+            continue
+        card_text = clean_text(card.get_text(" ", strip=True))
+        kept, reason = evaluate_product_list(title, company_context=f"{seller} {card_text}")
+        log_decision(
+            stage="indiamart_parse",
+            company_name=seller,
+            source="indiamart_biz10",
+            decision="keep" if kept else "drop",
+            reason=reason,
+            evidence_url=url,
+        )
+        if not kept:
             continue
         seller_url = urljoin(url, profile_href) if profile_href else ""
         seller_host = urlsplit(seller_url).hostname or ""
         is_direct_website = bool(seller_url and seller_host and not host_is_directory(seller_host))
-        card_text = clean_text(card.get_text(" ", strip=True))
         record = source_record(
             company_name=seller,
             source="indiamart_biz10",

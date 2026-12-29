@@ -8,20 +8,43 @@ from ..models import Company
 from ..source_tiers import tier_for_source
 
 OEM_MACHINE_RE = re.compile(
-    r"\binjection[\s-]*mould(?:ing|er)?\s*(?:m/c|machinery|machines?|press(?:es)?)\b"
-    r"|\binjection[\s-]*mold(?:ing|er)?\s*(?:m/c|machinery|machines?|press(?:es)?)\b"
-    r"|\bvertical\s+injection\s+m[ou]+ld(?:ing|er)\b",
+    r"\b(?:horizontal|vertical|servo|toggle|hydraulic|electric|all[\s-]*electric|"
+    r"plastic|pet|cap|preform|insert|two[\s-]*platen|multi[\s-]*color)?\s*"
+    r"(?:injection[\s-]*mould(?:ing|er)?|injection[\s-]*mold(?:ing|er)?|"
+    r"injection[\s-]*blow[\s-]*m[ou]+ld(?:ing|er)?)\s*"
+    r"(?:m/c|machinery|machines?|press(?:es)?)?\b",
+    re.IGNORECASE,
+)
+# Only matches when the item actually names an IMM machine/machinery/press or vertical/blow injection moulding.
+_IMM_EXPLICIT_RE = re.compile(
+    r"\binjection[\s-]*m[ou]+ld(?:ing|er)?\s*(?:m/c|machinery|machines?|press(?:es)?)\b"
+    r"|\b(?:horizontal|vertical|servo|toggle)\s+injection\s+m[ou]+ld(?:ing|er)?\b"
+    r"|\binjection[\s-]*blow[\s-]*m[ou]+ld(?:ing|er)?\s*(?:m/c|machinery|machines?|press(?:es)?)?\b",
+    re.IGNORECASE,
+)
+DEALER_TRADER_RE = re.compile(
+    r"\b(?:authorized\s+dealer|authorised\s+dealer|dealer|dealers|trader|traders|"
+    r"distributor|distributors|stockist|reseller|channel\s+partner|trading\s+co(?:mpany)?|"
+    r"importer(?:\s+and\s+supplier)?)\b",
     re.IGNORECASE,
 )
 REJECT_RE = re.compile(
-    r"\b(?:3d[\s-]*print(?:ing|er)?|filament|additive manufacturing|"
-    r"custom plastic moulding service|plastic moulding job work|"
-    r"moulding job work|molding job work|job work moulding|job work molding|"
-    r"used\s+injection|second[\s-]*hand\s+injection|refurbished\s+injection|"
-    r"on\s+rent|rental\s+service|"
+    r"\b(?:3d[\s-]*print(?:ing|er)?|filament|additive\s+manufacturing|"
+    r"custom\s+plastic\s+m[ou]+lding(?:\s+service)?|m[ou]+lded[\s-]*(?:part|parts|component|components|product|products)|"
+    r"job\s*work|contract\s+manufacturing|"
+    r"used\s+injection|second[\s-]*hand|refurbished|reconditioned|"
+    r"on\s+rent|rental|renting|repair(?:ing)?|servicing|maintenance|overhauling|"
+    r"spare\s*parts?|screw\s*(?:&|and)?\s*barrel|nitrided\s+screw|bimetallic\s+barrel|nozzle|"
+    r"hopper\s+dryer|auto\s+loader|chiller|cooling\s+tower|m[ou]+ld\s+temp(?:erature)?\s+controller|"
+    r"granulator|crusher|conveyor|auxiliary\s+equipment|auxiliaries|"
+    r"m[ou]+ld\s+maker|m[ou]+lds?\s*(?:&|and|/)\s*dies?|die\s+maker|"
     r"paper\s+cutting|die\s+cutting|cnc\s+machine|cnc\s+lathe|vmc\s+machine|"
     r"vnc\s+machine|lathe\s+machine|milling\s+machine|drilling\s+machine|"
     r"rolling\s+mill|sugar\s+mill|bag\s+closing|garment|textile)\b",
+    re.IGNORECASE,
+)
+_OWN_MFG_RE = re.compile(
+    r"\b(?:manufactur(?:er|ing|es|ed)|oem|in[\s-]*house\s+manufacturing|own\s+manufacturing|factory|plant)\b",
     re.IGNORECASE,
 )
 DIRECTORY_HOSTS = {
@@ -43,10 +66,39 @@ def clean_text(value: str) -> str:
     return " ".join(value.split())
 
 
-def is_machine_oem_candidate(product: str) -> bool:
-    if not OEM_MACHINE_RE.search(product or ""):
-        return False
-    return REJECT_RE.search(product or "") is None
+def split_products(product: str) -> list[str]:
+    return [part.strip() for part in re.split(r"[,;/|\n]+", product or "") if part.strip()]
+
+
+def evaluate_product_list(product: str, *, company_context: str = "") -> tuple[bool, str]:
+    """Judge each product separately so one unrelated item never rejects a real machine OEM."""
+    items = split_products(product)
+    if not items:
+        return False, "empty product description"
+
+    context_text = f"{company_context} {product}".strip()
+    if DEALER_TRADER_RE.search(context_text) and not _OWN_MFG_RE.search(context_text):
+        return False, "excluded: dealer/trader/distributor/importer without own manufacturing"
+
+    matched_items: list[str] = []
+    rejected_reasons: list[str] = []
+    for item in items:
+        if REJECT_RE.search(item) or DEALER_TRADER_RE.search(item):
+            rejected_reasons.append(f"rejected item '{item}'")
+            continue
+        if _IMM_EXPLICIT_RE.search(item):
+            matched_items.append(item)
+
+    if matched_items:
+        return True, f"matched IMM product(s): {', '.join(matched_items[:3])}"
+    if rejected_reasons:
+        return False, "; ".join(rejected_reasons[:2])
+    return False, "no qualifying new injection-moulding machine product found"
+
+
+def is_machine_oem_candidate(product: str, *, company_context: str = "") -> bool:
+    kept, _ = evaluate_product_list(product, company_context=company_context)
+    return kept
 
 
 _EMAIL_TEXT_RE = re.compile(r"[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.I)

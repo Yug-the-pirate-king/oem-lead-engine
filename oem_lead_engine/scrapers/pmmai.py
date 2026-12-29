@@ -3,9 +3,10 @@ from __future__ import annotations
 from bs4 import BeautifulSoup
 
 from ..config import PMMAI_DIRECTORY_URL
+from ..decision_log import log_decision
 from ..fetcher import PoliteFetcher
 from ..models import Company
-from .common import clean_text, extract_emails, is_machine_oem_candidate, source_record
+from .common import clean_text, evaluate_product_list, extract_emails, source_record
 
 
 async def discover_pmmai(fetcher: PoliteFetcher) -> list[Company]:
@@ -48,7 +49,18 @@ def parse_pmmai_html(html: str) -> list[Company]:
                 continue
             name = clean_text(cells[name_idx].get_text(" ", strip=True))
             product = clean_text(cells[product_idx].get_text(" ", strip=True))
-            if not name or not is_machine_oem_candidate(product):
+            if not name:
+                continue
+            kept, reason = evaluate_product_list(product, company_context=name)
+            log_decision(
+                stage="pmmai_parse",
+                company_name=name,
+                source="pmmai",
+                decision="keep" if kept else "drop",
+                reason=reason,
+                evidence_url=PMMAI_DIRECTORY_URL,
+            )
+            if not kept:
                 continue
             email_cell = cells[email_idx] if 0 <= email_idx < len(cells) else row
             person = (

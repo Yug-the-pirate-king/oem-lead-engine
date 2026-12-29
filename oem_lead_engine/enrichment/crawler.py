@@ -14,9 +14,10 @@ from ..config import (
     MAX_PDFS_PER_SITE,
     MAX_HTML_BYTES,
 )
+from ..decision_log import log_decision
 from ..fetcher import PoliteFetcher
 from ..models import Company
-from ..scrapers.common import merge_unique
+from ..scrapers.common import _IMM_EXPLICIT_RE, _OWN_MFG_RE, DEALER_TRADER_RE, merge_unique
 from ..text_processing import extract_html_text, extract_pdf_text
 from .contacts import extract_contact_data
 
@@ -187,7 +188,85 @@ async def crawl_company(
     company.contact_person = merge_unique(company.contact_person, sorted(all_contacts["contact_persons"]))
     company.evidence = merge_unique(company.evidence, evidence)
     company.crawled_at = datetime.now(UTC).isoformat(timespec="seconds")
-    return assess_catalogue_fit(company, website_pages)
+    company = assess_catalogue_fit(company, website_pages)
+    return verify_imm_manufacturer_on_website(company, website_pages)
+
+
+_IMM_MACHINE_SPEC_RE = re.compile(
+    r"\b(?:horizontal|vertical|servo|toggle|hydraulic|all[- ]electric|"
+    r"injection\s+blow|plastic\s+injection)\s+"
+    r"(?:injection\s+)?m[ou]lding\s+machines?\b",
+    re.IGNORECASE,
+)
+_EXCLUSION_ONLY_RE = re.compile(
+    r"\b(?:used\s+(?:injection|machine)|second\s+hand|refurbished|"
+    r"job\s*work|contract\s+m[ou]lding|m[ou]lded\s+parts?\s+only|"
+    r"repair(?:ing)?\s+service|machine\s+rental|spare\s+parts\s+only|"
+    r"authori[sz]ed\s+(?:dealer|distributor)|sole\s+importer)\b",
+    re.IGNORECASE,
+)
+_SPEC_MFG_SIGNAL_RE = re.compile(
+    r"\b(?:manufactur\w*|oem|maker|builder|in-house|we\s+build|"
+    r"our\s+(?:factory|plant|machines)|clamping\s+force|shot\s+weight)\b",
+    re.IGNORECASE,
+)
+
+
+def verify_imm_manufacturer_on_website(
+    company: Company,
+    website_pages: list[tuple[str, str]],
+) -> Company:
+    """Verify first-party website evidence that the company manufactures new IMMs.
+
+    Marks ``verification_status = 'confirmed'`` and saves ``oem_evidence`` +
+    ``source_url`` only when clear first-party evidence is found; otherwise
+    marks ``verification_status = 'review'``.
+    """
+    for page_url, page_text in website_pages:
+        if not page_text:
+            continue
+        snippets = re.split(r"[\r\n]+|(?<=[.!?])\s+", page_text)
+        page_has_mfg = bool(_OWN_MFG_RE.search(page_text) or _SPEC_MFG_SIGNAL_RE.search(page_text))
+        for raw_snippet in snippets:
+            snippet = " ".join(raw_snippet.split()).strip()
+            if len(snippet) < 12:
+                continue
+            has_imm = bool(_IMM_EXPLICIT_RE.search(snippet) or _IMM_MACHINE_SPEC_RE.search(snippet))
+            if not has_imm:
+                continue
+            if _EXCLUSION_ONLY_RE.search(snippet):
+                continue
+            if DEALER_TRADER_RE.search(snippet) and not _OWN_MFG_RE.search(snippet):
+                continue
+            snippet_has_mfg = bool(
+                _OWN_MFG_RE.search(snippet) or _SPEC_MFG_SIGNAL_RE.search(snippet)
+            )
+            if snippet_has_mfg or page_has_mfg:
+                quote = snippet[:260]
+                company.verification_status = "confirmed"
+                company.oem_evidence = quote
+                company.source_url = page_url
+                company.evidence = merge_unique(company.evidence, [f"confirmed_imm_oem: {page_url}"])
+                log_decision(
+                    stage="website_verify",
+                    company_name=company.company_name,
+                    source=company.source,
+                    decision="keep",
+                    reason=f"confirmed_imm_manufacturer: {quote[:120]}",
+                    evidence_url=page_url,
+                )
+                return company
+
+    company.verification_status = "review"
+    log_decision(
+        stage="website_verify",
+        company_name=company.company_name,
+        source=company.source,
+        decision="drop" if company.qualification_status == "rejected" else "keep",
+        reason="review_required_no_clear_imm_manufacturing_evidence",
+        evidence_url=company.website or company.source_url,
+    )
+    return company
 
 
 async def crawl_many(

@@ -107,8 +107,13 @@ jobs:
             printf '%s\n' "$GMAPS_KEYWORDS" | tr ';' '\n' > gmapsdata/queries.txt
           else
             cat <<'EOF' > gmapsdata/queries.txt
+          injection moulding machine manufacturer India
           injection molding machine manufacturer India
+          horizontal injection moulding machine manufacturer India
           vertical injection molding machine manufacturer India
+          servo injection moulding machine manufacturer India
+          toggle injection moulding machine manufacturer India
+          injection blow moulding machine manufacturer India
           plastic injection moulding machine manufacturer India
           EOF
             for city in \

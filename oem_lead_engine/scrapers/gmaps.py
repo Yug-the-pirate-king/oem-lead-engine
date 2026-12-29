@@ -7,10 +7,17 @@ import sqlite3
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from ..decision_log import log_decision
 from ..enrichment.contacts import _phone_sort_key, normalize_indian_phone
 from ..models import Company
 from ..source_tiers import GEO_CLUSTER
-from .common import clean_text, host_is_directory, is_machine_oem_candidate, valid_email
+from .common import (
+    clean_text,
+    evaluate_product_list,
+    host_is_directory,
+    is_machine_oem_candidate,
+    valid_email,
+)
 
 _JOB_TOPIC_RE = re.compile(r"injection|mould|mold|plastic\s+machin", re.IGNORECASE)
 _NON_OEM_CATEGORY_RE = re.compile(
@@ -145,14 +152,50 @@ def parse_gmaps_csv(
             combined = " ".join(filter(None, [raw_title, category, descriptions, about]))
 
             if _NON_IMM_MACHINE_RE.search(combined) and "injection" not in combined.lower():
+                log_decision(
+                    stage="gmaps_parse",
+                    company_name=company_name,
+                    source="gmaps",
+                    decision="drop",
+                    reason="Non-injection-moulding machinery in Google Maps listing",
+                    evidence_url=clean_text(row.get("link") or "") or str(csv_path),
+                )
                 continue
             if not is_known:
-                if not is_machine_oem_candidate(combined):
+                kept, reason = evaluate_product_list(
+                    f"{raw_title}; {category}; {descriptions}",
+                    company_context=about,
+                )
+                if not kept:
+                    log_decision(
+                        stage="gmaps_parse",
+                        company_name=company_name,
+                        source="gmaps",
+                        decision="drop",
+                        reason=reason,
+                        evidence_url=clean_text(row.get("link") or "") or str(csv_path),
+                    )
                     continue
                 if _NON_IMM_MACHINE_RE.search(category) and not is_machine_oem_candidate(
                     f"{raw_title} {descriptions}"
                 ):
+                    log_decision(
+                        stage="gmaps_parse",
+                        company_name=company_name,
+                        source="gmaps",
+                        decision="drop",
+                        reason="Google Maps category is non-IMM machinery without IMM title/description",
+                        evidence_url=clean_text(row.get("link") or "") or str(csv_path),
+                    )
                     continue
+            log_decision(
+                stage="gmaps_parse",
+                company_name=company_name,
+                source="gmaps",
+                decision="keep",
+                reason="known_directory_match" if is_known else "gmaps_imm_manufacturer_match",
+                evidence_url=clean_text(row.get("link") or "") or str(csv_path),
+            )
 
             raw_phone = clean_text(row.get("phone") or "")
             phones: list[str] = []
