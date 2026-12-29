@@ -485,7 +485,7 @@ class LeadStore:
                 )
                 continue
             kept, reason = evaluate_product_list(
-                rec["product"],
+                "; ".join(filter(None, [rec["product"], rec.get("oem_evidence", "")])),
                 company_context=f"{rec['company_name']} {rec['evidence']}",
             )
             if not kept:

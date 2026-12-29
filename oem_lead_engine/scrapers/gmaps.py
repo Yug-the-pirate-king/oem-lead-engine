@@ -12,6 +12,9 @@ from ..enrichment.contacts import _phone_sort_key, normalize_indian_phone
 from ..models import Company
 from ..source_tiers import GEO_CLUSTER
 from .common import (
+    DEALER_TRADER_RE,
+    REJECT_RE,
+    _OWN_MFG_RE,
     clean_text,
     evaluate_product_list,
     host_is_directory,
@@ -162,10 +165,36 @@ def parse_gmaps_csv(
                 )
                 continue
             if not is_known:
+                if _NON_OEM_CATEGORY_RE.search(category):
+                    log_decision(
+                        stage="gmaps_parse",
+                        company_name=company_name,
+                        source="gmaps",
+                        decision="drop",
+                        reason=f"Non-OEM Google Maps category: {category}",
+                        evidence_url=clean_text(row.get("link") or "") or str(csv_path),
+                    )
+                    continue
+                if DEALER_TRADER_RE.search(combined) and not _OWN_MFG_RE.search(combined):
+                    log_decision(
+                        stage="gmaps_parse",
+                        company_name=company_name,
+                        source="gmaps",
+                        decision="drop",
+                        reason="dealer/trader/distributor/importer without own manufacturing",
+                        evidence_url=clean_text(row.get("link") or "") or str(csv_path),
+                    )
+                    continue
                 kept, reason = evaluate_product_list(
                     f"{raw_title}; {category}; {descriptions}",
                     company_context=about,
                 )
+                if not kept:
+                    has_reject_signal = bool(REJECT_RE.search(combined))
+                    has_oem_category = bool(_OEM_CATEGORY_RE.search(category))
+                    if not has_reject_signal and has_oem_category and (raw_site or _OWN_MFG_RE.search(combined)):
+                        kept = True
+                        reason = f"gmaps_oem_category_for_website_verify ({category})"
                 if not kept:
                     log_decision(
                         stage="gmaps_parse",

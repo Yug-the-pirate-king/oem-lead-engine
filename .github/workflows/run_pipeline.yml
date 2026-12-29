@@ -132,6 +132,7 @@ jobs:
               Ujjain Dewas Pithampur Raipur Bhilai Bilaspur Korba Kolkata Howrah Durgapur Siliguri \
               Asansol Bhubaneswar Cuttack Rourkela Jamshedpur Ranchi Dhanbad Patna Muzaffarpur Guwahati \
               Chandigarh Ludhiana Jalandhar Amritsar Mohali Patiala Baddi Haridwar Rudrapur Dehradun Goa; do
+              echo "injection moulding machine manufacturer ${city//-/ }" >> gmapsdata/queries.txt
               echo "injection molding machine manufacturer ${city//-/ }" >> gmapsdata/queries.txt
             done
           fi
