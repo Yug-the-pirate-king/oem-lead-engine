@@ -26,7 +26,37 @@ DEFAULT_APIFY_IMM_QUERIES: tuple[str, ...] = (
     "servo injection moulding machine manufacturer",
     "toggle injection moulding machine manufacturer",
     "injection blow moulding machine manufacturer",
+    "hydraulic injection moulding machine manufacturer",
 )
+
+PAN_INDIA_APIFY_CITIES: tuple[str, ...] = (
+    "ahmedabad", "mumbai", "delhi", "rajkot", "pune", "vadodara", "surat",
+    "vasai", "thane", "vapi", "ankleshwar", "faridabad", "noida", "greater-noida",
+    "ghaziabad", "gurugram", "chennai", "coimbatore", "hosur", "bengaluru",
+    "hyderabad", "kolkata", "howrah", "ludhiana", "nashik", "indore", "jaipur",
+    "kanpur", "aurangabad", "nagpur", "baddi", "haridwar", "madurai",
+    "visakhapatnam", "chandigarh",
+)
+
+
+def build_pan_india_apify_queries(
+    cities: tuple[str, ...] | list[str] | None = None,
+) -> list[str]:
+    """Build Pan-India IMM manufacturer search queries across major industrial hubs."""
+    queries = list(DEFAULT_APIFY_IMM_QUERIES)
+    target_cities = cities if cities is not None else PAN_INDIA_APIFY_CITIES
+    for slug in target_cities:
+        clean_slug = slug.strip().lower()
+        if not clean_slug or clean_slug in {"impcat", "india", "pan-india", "all"}:
+            continue
+        city = clean_slug.replace("-", " ")
+        for q in (
+            f"injection moulding machine manufacturer {city}",
+            f"injection molding machine manufacturer {city}",
+        ):
+            if q not in queries:
+                queries.append(q)
+    return queries
 
 _FAILOVER_STATUS_CODES = {401, 402, 403, 429}
 
@@ -143,22 +173,26 @@ async def discover_apify_indiamart(
     client: httpx.AsyncClient,
     *,
     tokens: list[str] | None = None,
-    queries: tuple[str, ...] = DEFAULT_APIFY_IMM_QUERIES,
+    queries: tuple[str, ...] | list[str] | None = None,
     category: str = "industrial-machinery",
-    max_items_per_query: int = 200,
+    max_items_per_query: int = 40,
+    batch_size: int = 8,
 ) -> list[Company]:
-    """Run Apify IndiaMART actor with multi-key failover across configured tokens."""
+    """Run Apify IndiaMART actor with Pan-India queries and multi-key failover."""
     token_list = tokens if tokens is not None else parse_apify_tokens()
     if not token_list:
         return []
 
+    query_list = list(queries) if queries is not None else build_pan_india_apify_queries()
+    batches = [query_list[i : i + batch_size] for i in range(0, len(query_list), batch_size)]
+
     all_items: list[dict[str, Any]] = []
     token_idx = 0
 
-    for query in queries:
+    for batch in batches:
         payload: dict[str, Any] = {
-            "queries": [query],
-            "maxItems": max_items_per_query,
+            "queries": batch,
+            "maxItems": max_items_per_query * len(batch),
         }
         if category:
             payload["category"] = category
@@ -170,10 +204,10 @@ async def discover_apify_indiamart(
                     APIFY_RUN_SYNC_URL,
                     params={"token": token},
                     json=payload,
-                    timeout=180.0,
+                    timeout=240.0,
                 )
             except httpx.HTTPError as exc:
-                logger.warning("Apify request failed for query %r: %s", query, exc)
+                logger.warning("Apify request failed for batch %r: %s", batch[:2], exc)
                 break
 
             if resp.status_code in _FAILOVER_STATUS_CODES:
@@ -187,9 +221,9 @@ async def discover_apify_indiamart(
 
             if resp.status_code >= 400:
                 logger.warning(
-                    "Apify returned HTTP %s for query %r: %s",
+                    "Apify returned HTTP %s for batch %r: %s",
                     resp.status_code,
-                    query,
+                    batch[:2],
                     resp.text[:200],
                 )
                 break

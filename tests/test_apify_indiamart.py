@@ -6,6 +6,7 @@ import json
 import httpx
 
 from oem_lead_engine.scrapers.apify_indiamart import (
+    build_pan_india_apify_queries,
     discover_apify_indiamart,
     parse_apify_items,
     parse_apify_tokens,
@@ -83,3 +84,11 @@ def test_discover_apify_indiamart_fails_over_between_multiple_keys() -> None:
     assert len(companies) == 1
     assert companies[0].company_name == "Nisarg Engineering Works"
     assert companies[0].phones == "+919825012345"
+
+
+def test_build_pan_india_apify_queries_covers_cities_and_both_spellings() -> None:
+    queries = build_pan_india_apify_queries()
+    assert len(queries) >= 70
+    assert "injection moulding machine manufacturer ahmedabad" in queries
+    assert "injection molding machine manufacturer ahmedabad" in queries
+    assert "injection moulding machine manufacturer coimbatore" in queries
