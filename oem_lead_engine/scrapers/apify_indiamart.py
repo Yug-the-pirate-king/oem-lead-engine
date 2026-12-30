@@ -125,11 +125,12 @@ def parse_apify_items(items: list[dict[str, Any]]) -> list[Company]:
             source="indiamart_apify",
             city=city,
             product=product or category,
-            phones=phones,
             source_url=product_url or APIFY_RUN_SYNC_URL,
             profile_url=profile_url,
             evidence=f"Apify IndiaMART ({category or 'search'}): {product or company_name}",
         )
+        if phones:
+            record.phones = "; ".join(phones)
         if website:
             record.website = website
         results.append(record)
