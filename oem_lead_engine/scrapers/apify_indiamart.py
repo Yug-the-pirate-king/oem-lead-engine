@@ -181,8 +181,8 @@ async def discover_apify_indiamart(
     tokens: list[str] | None = None,
     queries: tuple[str, ...] | list[str] | None = None,
     category: str = "industrial-machinery",
-    max_items_per_query: int = 40,
-    batch_size: int = 8,
+    max_items_per_query: int = 30,
+    batch_size: int = 4,
 ) -> list[Company]:
     """Run Apify IndiaMART actor with Pan-India queries and multi-key failover."""
     token_list = tokens if tokens is not None else parse_apify_tokens()
@@ -210,10 +210,15 @@ async def discover_apify_indiamart(
                     APIFY_RUN_SYNC_URL,
                     params={"token": token},
                     json=payload,
-                    timeout=240.0,
+                    timeout=300.0,
                 )
             except httpx.HTTPError as exc:
-                logger.warning("Apify request failed for batch %r: %s", batch[:2], exc)
+                logger.warning(
+                    "Apify request failed for batch %r: %s: %s",
+                    batch[:2],
+                    type(exc).__name__,
+                    exc,
+                )
                 break
 
             if resp.status_code in _FAILOVER_STATUS_CODES:
