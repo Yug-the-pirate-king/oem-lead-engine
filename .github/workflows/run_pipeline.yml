@@ -184,6 +184,9 @@ jobs:
           NEODOVE_ENDPOINT_URL: ${{ secrets.NEODOVE_ENDPOINT_URL }}
           APIFY_TOKENS: ${{ secrets.APIFY_TOKENS }}
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          APIFY_API_KEY1: ${{ secrets.APIFY_API_KEY1 }}
+          APIFY_API_KEY2: ${{ secrets.APIFY_API_KEY2 }}
+          APIFY_API_KEY3: ${{ secrets.APIFY_API_KEY3 }}
         run: |
           : "${INPUT_SOURCES:=pmmai,plastivision,indiamart,gmaps}"
           : "${INPUT_MAX_COMPANIES:=150}"

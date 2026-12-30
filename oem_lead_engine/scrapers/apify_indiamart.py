@@ -62,17 +62,23 @@ _FAILOVER_STATUS_CODES = {401, 402, 403, 429}
 
 
 def parse_apify_tokens(raw_tokens: str | None = None) -> list[str]:
-    """Parse comma/newline/semicolon-separated Apify API tokens from env or argument."""
-    raw = raw_tokens if raw_tokens is not None else (
-        os.getenv("APIFY_TOKENS") or os.getenv("APIFY_TOKEN") or ""
-    )
+    """Parse comma/newline/semicolon-separated Apify API tokens and numbered APIFY_API_KEY* vars."""
+    if raw_tokens is not None:
+        sources = [raw_tokens]
+    else:
+        sources = [
+            os.getenv("APIFY_TOKENS") or "",
+            os.getenv("APIFY_TOKEN") or "",
+            *(os.getenv(f"APIFY_API_KEY{i}") or "" for i in range(1, 10)),
+        ]
     tokens: list[str] = []
-    for part in re.split(r"[,;\r\n]+", raw):
-        tok = part.strip()
-        if not tok or tok.startswith("paste_") or tok in {"apify_api_key1", "apify_api_key2"}:
-            continue
-        if tok not in tokens:
-            tokens.append(tok)
+    for raw in sources:
+        for part in re.split(r"[,;\r\n]+", raw):
+            tok = part.strip()
+            if not tok or tok.startswith("paste_") or tok in {"apify_api_key1", "apify_api_key2"}:
+                continue
+            if tok not in tokens:
+                tokens.append(tok)
     return tokens
 
 

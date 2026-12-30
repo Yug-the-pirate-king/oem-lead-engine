@@ -18,6 +18,15 @@ def test_parse_apify_tokens_deduplicates_and_splits() -> None:
     assert tokens == ["apify_api_a", "apify_api_b", "apify_api_c"]
 
 
+def test_parse_apify_tokens_reads_numbered_env_keys(monkeypatch) -> None:
+    monkeypatch.delenv("APIFY_TOKENS", raising=False)
+    monkeypatch.delenv("APIFY_TOKEN", raising=False)
+    monkeypatch.setenv("APIFY_API_KEY1", "tok_one")
+    monkeypatch.setenv("APIFY_API_KEY2", "tok_two")
+    monkeypatch.setenv("APIFY_API_KEY3", "tok_three")
+    assert parse_apify_tokens() == ["tok_one", "tok_two", "tok_three"]
+
+
 def test_parse_apify_items_filters_dealers_and_normalizes_phones() -> None:
     items = [
         {
