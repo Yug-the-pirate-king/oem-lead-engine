@@ -182,6 +182,8 @@ jobs:
           INPUT_MAX_COMPANIES: ${{ inputs.max_companies }}
           INPUT_RESOLVE_WEBSITES: ${{ inputs.resolve_websites }}
           NEODOVE_ENDPOINT_URL: ${{ secrets.NEODOVE_ENDPOINT_URL }}
+          APIFY_TOKENS: ${{ secrets.APIFY_TOKENS }}
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
         run: |
           : "${INPUT_SOURCES:=pmmai,plastivision,indiamart,gmaps}"
           : "${INPUT_MAX_COMPANIES:=150}"

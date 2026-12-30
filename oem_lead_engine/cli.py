@@ -16,6 +16,7 @@ from .entity_resolution import dedupe_companies
 from .fetcher import PoliteFetcher
 from .injection_moulding import INJECTION_MOULDING_FOCUS
 from .models import Company
+from .scrapers.apify_indiamart import discover_apify_indiamart, parse_apify_tokens
 from .scrapers.gmaps import discover_gmaps
 from .scrapers.indiamart import discover_indiamart
 from .scrapers.pmmai import discover_pmmai
@@ -309,7 +310,7 @@ async def run(args: argparse.Namespace) -> int:
         return handle_review(args, output_dir, db_path)
 
     sources = {source.strip().lower() for source in args.sources.split(",") if source.strip()}
-    unknown = sources - {"pmmai", "plastivision", "indiamart", "gmaps"}
+    unknown = sources - {"pmmai", "plastivision", "indiamart", "apify_indiamart", "gmaps"}
     if unknown:
         raise ValueError(f"Unknown sources: {', '.join(sorted(unknown))}")
 
@@ -337,6 +338,13 @@ async def run(args: argparse.Namespace) -> int:
                     discovered.extend(await discover_indiamart(fetcher, cities))
                 except Exception as error:
                     print(f"IndiaMART discovery failed: {type(error).__name__}: {error}")
+            if ("apify_indiamart" in sources or "indiamart" in sources) and parse_apify_tokens():
+                try:
+                    apify_results = await discover_apify_indiamart(client)
+                    discovered.extend(apify_results)
+                    print(f"Apify IndiaMART discovered {len(apify_results)} candidates.")
+                except Exception as error:
+                    print(f"Apify IndiaMART discovery failed: {type(error).__name__}: {error}")
             if "gmaps" in sources:
                 try:
                     known_keys = {
