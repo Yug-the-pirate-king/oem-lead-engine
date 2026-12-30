@@ -39,7 +39,9 @@ def parse_apify_tokens(raw_tokens: str | None = None) -> list[str]:
     tokens: list[str] = []
     for part in re.split(r"[,;\r\n]+", raw):
         tok = part.strip()
-        if tok and tok not in tokens:
+        if not tok or tok.startswith("paste_") or tok in {"apify_api_key1", "apify_api_key2"}:
+            continue
+        if tok not in tokens:
             tokens.append(tok)
     return tokens
 
@@ -142,7 +144,7 @@ async def discover_apify_indiamart(
     *,
     tokens: list[str] | None = None,
     queries: tuple[str, ...] = DEFAULT_APIFY_IMM_QUERIES,
-    category: str = "Industrial Machinery",
+    category: str = "industrial-machinery",
     max_items_per_query: int = 200,
 ) -> list[Company]:
     """Run Apify IndiaMART actor with multi-key failover across configured tokens."""

@@ -293,6 +293,7 @@ def handle_review(args: argparse.Namespace, output_dir: Path, db_path: Path) -> 
 
 
 async def run(args: argparse.Namespace) -> int:
+    _load_dotenv()
     if args.max_companies < 0:
         raise ValueError("--max-companies must be >= 0")
 
